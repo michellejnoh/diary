@@ -1313,3 +1313,6 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 
 /* the Free candy switch sits a touch lower */
 .candyswitch { top: calc(50% + 4px); }
+/* simple shape swatches to match */
+.jsw { border-width: 1.5px !important; border-top-width: 1.5px !important; background: none !important; }
+.jsw-tin { background: #3A5276 !important; border-radius: 2px 2px 12px 12px; }
