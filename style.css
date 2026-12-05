@@ -1221,3 +1221,67 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .add-tile { grid-template-columns: 100%; }
 .candyshelf { bottom: calc(var(--both, 70px) + 3px); }
 .candyshelf { z-index: 31; }
+
+/* sweets now move in screen coordinates */
+.candyshelf { top: 0; bottom: auto; left: 0; right: 0; height: 0; }
+.candyshelf .candy { top: 0; bottom: auto; }
+.candy.held { cursor: grabbing; z-index: 2; filter: drop-shadow(0 8px 8px rgba(30,20,5,.3)); }
+.candyshelf.free .c-shadow { bottom: -5px; filter: blur(1px); }
+.botbar .candybtn[aria-pressed="true"]::before { background-color: #F2C9C0; }
+.botbar .candybtn .bl { min-width: 0; }
+
+/* fortune slips: folded in three and once across, the creases still showing */
+.fortune {
+  background-color: #FBFAF4;
+  background-image:
+    linear-gradient(90deg, rgba(0,0,0,.035) 0 33.2%, transparent 33.2% 66.4%, rgba(0,0,0,.025) 66.4%),
+    linear-gradient(90deg, transparent 32.6%, rgba(90,70,40,.18) 33.1%, rgba(255,255,255,.9) 33.5%, transparent 34.3%, transparent 65.9%, rgba(90,70,40,.16) 66.4%, rgba(255,255,255,.9) 66.8%, transparent 67.6%),
+    linear-gradient(transparent 47%, rgba(90,70,40,.12) 49.5%, rgba(255,255,255,.8) 51%, transparent 53%);
+}
+
+/* ---------- sweet jar ---------- */
+.jarsec { margin-top: 40px; }
+.jarwrap { position: relative; margin: 54px auto 18px; }
+.jar-back, .jar-front, .jar-room { position: absolute; }
+.jar-room { z-index: 2; }
+.jar-front { z-index: 3; pointer-events: none; }
+.jar-room .candy { position: absolute; cursor: pointer; transition: translate .25s ease; }
+.jar-room .candy.lifted { translate: 0 -8px; }
+.jar-empty { position: absolute; left: 0; right: 0; bottom: 40%; z-index: 4; text-align: center; font-size: 12px; color: var(--pencil); padding: 0 30px; }
+/* jar: a mason jar with its lid */
+.jar-jar { width: 230px; height: 270px; }
+.jar-jar .jar-back { left: 0; right: 0; top: 26px; bottom: 0; border-radius: 26px 26px 30px 30px; background: linear-gradient(90deg, rgba(255,255,255,.28), rgba(255,255,255,.12) 40%, rgba(255,255,255,.22)); box-shadow: inset 0 0 0 2px rgba(120,130,120,.35), 0 14px 18px -12px rgba(40,30,15,.45); }
+.jar-jar .jar-room { left: 17px; right: 17px; bottom: 12px; height: 214px; }
+.jar-jar .jar-front { left: 0; right: 0; top: 26px; bottom: 0; border-radius: 26px 26px 30px 30px; background: linear-gradient(100deg, transparent 8%, rgba(255,255,255,.55) 11%, transparent 16%, transparent 82%, rgba(255,255,255,.25) 86%, transparent 90%); }
+.jar-jar .jar-front::before { content: ""; position: absolute; left: 26px; right: 26px; top: -30px; height: 26px; border-radius: 4px; background: linear-gradient(#C9CBC4, #8F918A 60%, #B8BAB2); box-shadow: inset 0 -3px 0 rgba(0,0,0,.15), 0 2px 2px rgba(0,0,0,.2); }
+.jar-jar .jar-front::after { content: ""; position: absolute; left: 22px; right: 22px; top: -6px; height: 8px; border-radius: 0 0 6px 6px; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1.5px rgba(120,130,120,.35); }
+/* bowl: a round glass bowl, open at the top */
+.jar-bowl { width: 260px; height: 240px; }
+.jar-bowl .jar-back { inset: 0; border-radius: 50%; clip-path: inset(10% 0 0 0); background: radial-gradient(circle at 50% 60%, rgba(255,255,255,.1), rgba(255,255,255,.3)); box-shadow: inset 0 0 0 2px rgba(120,130,120,.35), 0 14px 18px -12px rgba(40,30,15,.45); }
+.jar-bowl .jar-room { left: 12px; right: 12px; bottom: 16px; height: 190px; }
+.jar-bowl .jar-front { inset: 0; border-radius: 50%; clip-path: inset(10% 0 0 0); background: linear-gradient(120deg, transparent 18%, rgba(255,255,255,.5) 22%, transparent 28%); }
+.jar-bowl .jar-front::before { content: ""; position: absolute; left: 22%; right: 22%; top: 8%; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(120,130,120,.4); background: rgba(255,255,255,.15); }
+/* tin: a round cookie tin, lid off, propped behind */
+.jar-tin { width: 280px; height: 200px; }
+.jar-tin .jar-back { left: 30px; right: 30px; top: 0; height: 70px; border-radius: 50%; background: radial-gradient(circle, #33507A 0 48%, #C9A44A 49% 53%, #33507A 54%); box-shadow: 0 6px 10px -6px rgba(0,0,0,.4); transform: rotate(-6deg); }
+.jar-tin .jar-room { left: 15px; right: 15px; bottom: 74px; height: 118px; }
+.jar-tin .jar-front { left: 0; right: 0; bottom: 0; height: 92px; border-radius: 0 0 50% 50% / 0 0 26% 26%;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 10px, transparent 10px 20px), linear-gradient(#2E4B73, #22385A); box-shadow: 0 14px 18px -12px rgba(40,30,15,.5), inset 0 3px 0 #C9A44A, inset 0 8px 0 rgba(0,0,0,.15); }
+.jar-tin .jar-front::after { content: "SWEETS"; position: absolute; left: 0; right: 0; top: 36px; text-align: center; font: 600 15px/1 "Stamp", var(--type); letter-spacing: .3em; color: #E8D7A2; }
+/* bottle: a tall apothecary bottle with a cork */
+.jar-bottle { width: 170px; height: 300px; }
+.jar-bottle .jar-back { left: 0; right: 0; top: 46px; bottom: 0; border-radius: 40px 40px 18px 18px; background: linear-gradient(90deg, rgba(255,255,255,.26), rgba(255,255,255,.1) 45%, rgba(255,255,255,.2)); box-shadow: inset 0 0 0 2px rgba(120,130,120,.35), 0 14px 18px -12px rgba(40,30,15,.45); }
+.jar-bottle .jar-room { left: 19px; right: 19px; bottom: 12px; height: 236px; }
+.jar-bottle .jar-front { left: 0; right: 0; top: 46px; bottom: 0; border-radius: 40px 40px 18px 18px; background: linear-gradient(100deg, transparent 10%, rgba(255,255,255,.5) 14%, transparent 20%); }
+.jar-bottle .jar-front::before { content: ""; position: absolute; left: 55px; right: 55px; top: -40px; height: 34px; border-radius: 5px 5px 2px 2px; background: linear-gradient(90deg, #B98A55, #D7AE78 40%, #A87A47); box-shadow: inset 0 0 0 1px rgba(80,50,20,.3); }
+/* shape swatches */
+.jsw { display: block; width: 34px; height: 34px; border: 1.5px solid var(--ink); opacity: .7; }
+.jsw-jar { border-radius: 8px 8px 10px 10px; border-top-width: 5px; }
+.jsw-bowl { border-radius: 50%; clip-path: inset(12% 0 0 0); }
+.jsw-tin { height: 22px; margin-top: 12px; border-radius: 3px 3px 10px 10px; background: #2E4B73; }
+.jsw-bottle { width: 22px; height: 38px; border-radius: 9px 9px 4px 4px; }
+.jarshapes { justify-content: center; }
+/* the fortune of a sweet from the jar */
+.jarnote { position: absolute; z-index: 6; width: 200px; }
+.jarnote .fortune { position: relative; right: auto; top: auto; max-width: none; width: 100%; }
+.jn-date { display: block; font: 600 11px/1 "Stamp", var(--type); letter-spacing: .1em; color: #A8342A; margin-bottom: 4px; }

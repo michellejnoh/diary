@@ -1,4 +1,4 @@
-export const VERSION = "84"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "85"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -208,6 +208,7 @@ const BAR_ICON = (() => {
     decorate: svg(`<path d="M4 20l1.2-4.4L15.8 5a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8z"/><path d="M14 6.8l3.2 3.2"/><path d="M13 20h7" stroke-dasharray="1.6 2.4"/>`),
     save: svg(`<path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>`),
     archive: svg(`<rect x="3.5" y="5" width="17" height="14.5" rx="1"/><path d="M3.5 9.5h17M9.5 13h5"/><path d="M6 5V3.5h12V5"/>`),
+    candy: svg(`<circle cx="12" cy="12" r="4.6"/><path d="M8 10.2 3.5 7.5v9L8 13.8M16 10.2l4.5-2.7v9L16 13.8"/><path d="M10 9.2c1.4 1.2 2.6 3.6 1.6 7" opacity=".6"/>`),
     today: svg(`<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor" stroke="none"/>`),
   };
 })();
@@ -556,6 +557,7 @@ export async function mount(root, state) {
           <a class="daynav" href="${hrefOf(prevK)}" data-nav="prev" aria-label="Previous day">‹</a>
           <button class="barbtn" data-decorate>${BAR_ICON.decorate}<span class="bl">Decorate</span></button>
           <a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a>
+          <button class="barbtn candybtn" data-freecandy aria-pressed="${freeCandy()}">${BAR_ICON.candy}<span class="bl">${freeCandy() ? "Free candy: on" : "Free candy"}</span></button>
           ${isToday ? `<span class="daynav off" aria-hidden="true">›</span>` : `<a class="daynav" href="${hrefOf(nextK)}" data-nav="next" aria-label="Next day">›</a>`}
         </div>
       </nav>`}
@@ -607,6 +609,17 @@ export async function mount(root, state) {
   }
   // the unwrapped sweets roll along the bottom of the day pages (the 12 most recent)
   let shelf = null;
+  const shelfOpts = { topH: () => (root.querySelector("header.top")?.offsetHeight || 0) + 8, botH: () => root.querySelector(".botbar")?.offsetHeight || 70 };
+  const freeCandy = () => { try { return localStorage.getItem("diary.freeCandy") === "1"; } catch { return false; } };
+  async function toggleFreeCandy(btn) {
+    const on = !freeCandy();
+    if (on && typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
+      try { await DeviceOrientationEvent.requestPermission(); } catch {} // iPhone asks once; without it they still roam, pulled straight down
+    }
+    try { localStorage.setItem("diary.freeCandy", on ? "1" : "0"); } catch {}
+    btn.setAttribute("aria-pressed", String(on)); btn.querySelector(".bl").textContent = on ? "Free candy: on" : "Free candy";
+    await updateShelf(); shelf?.setFree(on);
+  }
   const openedSweets = () => Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
     .map(k => sweetRec(k.slice(12))).filter(r => r?.opened).map(r => r.i).slice(-12);
   async function updateShelf() {
@@ -614,7 +627,8 @@ export async function mount(root, state) {
     const list = openedSweets();
     if (!list.length && !shelf) return;
     const { SWEETS } = await sweets();
-    if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); if (ctl.signal.aborted) return; shelf = createShelf(SWEETS); }
+    if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); if (ctl.signal.aborted) return; shelf = createShelf(SWEETS, shelfOpts); }
+    shelf.setFree(freeCandy());
     shelf.show(list);
   }
   ctl.signal.addEventListener("abort", () => shelf?.destroy());
@@ -629,9 +643,9 @@ export async function mount(root, state) {
     spot.classList.add("is-open");
     spot.innerHTML = `<div class="sweet opened smoothing" aria-hidden="true">${wrapperSVG(rec.i)}</div>${fortuneHTML(fortune, true)}`;
     // the sweet itself falls out and rolls down to the others
-    const r = spot.getBoundingClientRect(), floor = innerHeight - (root.querySelector(".botbar")?.offsetHeight || 70);
-    if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); shelf = createShelf((await sweets()).SWEETS); shelf.show(openedSweets().slice(0, -1)); }
-    shelf.drop(rec.i, r.left + r.width / 2, floor - r.bottom, openedSweets().join(","));
+    const r = spot.getBoundingClientRect();
+    if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); shelf = createShelf((await sweets()).SWEETS, shelfOpts); shelf.setFree(freeCandy()); shelf.show(openedSweets().slice(0, -1)); }
+    shelf.drop(rec.i, r.left + r.width / 2, r.top + r.height / 2, openedSweets().join(","));
   }
   // if the diary is left open overnight, the sweet still turns up at 5
   const sweetTimer = setInterval(() => {
@@ -1536,6 +1550,13 @@ export async function mount(root, state) {
         <section class="mecard">${meCardHTML()}</section>
         <section class="account keep" id="account">${accountHTML()}</section>
 
+        <section class="setting jarsec">
+          <h2 class="month-title">Sweet jar</h2>
+          <p class="typed sub">Every sweet you’ve opened. Tap one to read its fortune.</p>
+          <div class="jarwrap" id="jar"></div>
+          <div class="paper-row jarshapes">${JAR_SHAPES.map(([k, n]) => `<button class="ab-mat" data-jarshape="${k}" aria-pressed="${jarShape() === k}"><span class="jsw jsw-${k}"></span><span>${n}</span></button>`).join("")}</div>
+        </section>
+
         <section class="setting">
           <h2 class="month-title">Paper</h2>
           <p class="typed sub">For days you haven’t decorated.</p>
@@ -1555,6 +1576,67 @@ export async function mount(root, state) {
       </div>
       <nav class="botbar" aria-label="Pages"><div class="barin"><a class="barbtn" href="#/">${BAR_ICON.today}<span class="bl">Today</span></a><a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a></div></nav>`;
     window.scrollTo(0, 0);
+    drawJar();
+  }
+
+  // ---------- the sweet jar on Profile ----------
+  const JAR_SHAPES = [["jar", "Jar"], ["bowl", "Bowl"], ["tin", "Tin"], ["bottle", "Bottle"]];
+  const jarShape = () => { try { return localStorage.getItem("diary.jar") || "jar"; } catch { return "jar"; } };
+  // the inside of each container: width at a given height from the bottom (so a bowl gets narrower), and how tall it is
+  const JAR_ROOM = {
+    jar:    { w: 196, h: 214, at: y => 196 },
+    bowl:   { w: 236, h: 190, at: y => { const R = 124, c = y - 100; return Math.max(60, 2 * Math.sqrt(Math.max(0, R * R - c * c)) - 16); } },
+    tin:    { w: 250, h: 118, at: y => 250 },
+    bottle: { w: 132, h: 236, at: y => 132 },
+  };
+  async function drawJar() {
+    const host = root.querySelector("#jar"); if (!host) return;
+    const shape = jarShape();
+    root.querySelectorAll("[data-jarshape]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.jarshape === shape)));
+    const recs = Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
+      .map(k => ({ k: k.slice(12), r: sweetRec(k.slice(12)) })).filter(x => x.r?.opened);
+    const [{ SWEETS }, { candyEl }] = await Promise.all([sweets(), import(`./candies.js?v=${VERSION}`)]);
+    host.className = `jarwrap jar-${shape}`;
+    host.innerHTML = `<div class="jar-back"></div><div class="jar-room"></div><div class="jar-front"></div>${recs.length ? "" : `<p class="jar-empty typed">Empty for now. Open the sweet on today’s note.</p>`}`;
+    const room = host.querySelector(".jar-room"), R = JAR_ROOM[shape];
+    // stack them from the bottom, row by row, a little jumbled; shrink them all if the jar gets full
+    const pack = sc => {
+      const out = []; let y = 0, x = 0, rowH = 0, rowW = R.at(0), row = 0;
+      for (const { r } of recs) {
+        const d = SWEETS[r.i % SWEETS.length];
+        const w = (d.shape === "gum" ? 34 : d.shape === "bar" ? 30 : d.shape === "pop" ? 30 : 26) * sc, h = (d.shape === "gum" ? 12 : d.shape === "bar" ? 22 : 26) * sc;
+        if (x + w > rowW) { y += rowH * .8; x = 0; rowH = 0; row++; rowW = R.at(y + h / 2); }
+        out.push({ x: x + (R.w - rowW) / 2 + (row % 2 ? 6 : 0) * sc, y, w, h });
+        x += w * .92; rowH = Math.max(rowH, h);
+      }
+      return { out, top: y + rowH };
+    };
+    let sc = 1, res = pack(1);
+    while (res.top > R.h && sc > .3) { sc *= .9; res = pack(sc); }
+    recs.forEach(({ k, r }, n) => {
+      const p = res.out[n], { el } = candyEl(SWEETS[r.i % SWEETS.length]);
+      const seed = [...k].reduce((a, c) => a + c.charCodeAt(0), 0);
+      el.classList.add("injar"); el.dataset.jarcandy = k; el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
+      el.setAttribute("aria-label", `Sweet from ${k}`);
+      el.style.left = p.x + "px"; el.style.bottom = (p.y + (seed % 5) - 2) + "px";
+      el.style.transform = `scale(${sc}) rotate(${(seed * 37) % 70 - 35}deg)`; el.style.transformOrigin = "0 100%";
+      room.append(el);
+    });
+  }
+  function showJarNote(t) {
+    root.querySelectorAll(".jarnote").forEach(n => n.remove());
+    const k = t.dataset.jarcandy, r = sweetRec(k); if (!r) return;
+    const d = fromKey(k), host = root.querySelector("#jar");
+    const note = document.createElement("div");
+    note.className = "jarnote";
+    note.innerHTML = `<p class="fortune unfold"><span class="jn-date">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()} ${d.getFullYear()}</span><span>${esc(r.fortune || "")}</span></p>`;
+    host.append(note);
+    const hr = host.getBoundingClientRect(), cr = t.getBoundingClientRect();
+    note.style.left = Math.max(-10, Math.min(hr.width - 200, cr.left - hr.left - 90)) + "px";
+    note.style.top = Math.max(-60, cr.top - hr.top - 76) + "px";
+    t.classList.add("lifted"); setTimeout(() => t.classList.remove("lifted"), 600);
+    const off = e => { if (!e.target.closest(".jarnote, [data-jarcandy]")) { note.remove(); document.removeEventListener("pointerdown", off, true); } };
+    document.addEventListener("pointerdown", off, true);
   }
 
   // ---------- viewer ----------
@@ -1692,7 +1774,7 @@ export async function mount(root, state) {
 
   // ---------- events (all removed on unmount) ----------
   on(document, "click", async e => {
-    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet]");
+    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy]");
     if (!t) {
       if (viewerEl && e.target.classList?.contains("stage")) closeViewer();
       if (sheetEl && e.target === sheetEl) closeCommons();
@@ -1737,6 +1819,9 @@ export async function mount(root, state) {
     else if (has("data-sheet-close")) closeCommons();
     else if (t.dataset.pick) pickCommons(t);
     else if (t.dataset.sweet) openSweet(t);
+    else if (t.hasAttribute("data-freecandy")) toggleFreeCandy(t);
+    else if (t.dataset.jarshape) { try { localStorage.setItem("diary.jar", t.dataset.jarshape); } catch {} drawJar(); }
+    else if (t.dataset.jarcandy) showJarNote(t);
     else if (t.dataset.abcolor || t.dataset.abmat) {
       const ym = t.dataset.ym, st = albumStyle(ym);
       if (t.dataset.abcolor) st.color = t.dataset.abcolor; else st.mat = t.dataset.abmat;
