@@ -1,4 +1,4 @@
-export const VERSION = "88"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "90"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -1556,7 +1556,7 @@ export async function mount(root, state) {
 
         <section class="setting jarsec">
           <h2 class="month-title">Sweet jar</h2>
-          <p class="typed sub">Every sweet you’ve opened. Tap one to read its fortune.</p>
+          <p class="typed sub">Every sweet you’ve opened. Tap one to read its fortune, or shake your phone.</p>
           <div class="jarwrap" id="jar"></div>
           <div class="paper-row jarshapes">${JAR_SHAPES.map(([k, n]) => `<button class="ab-mat" data-jarshape="${k}" aria-pressed="${jarShape() === k}"><span class="jsw jsw-${k}"></span><span>${n}</span></button>`).join("")}</div>
         </section>
@@ -1589,27 +1589,54 @@ export async function mount(root, state) {
   // from a few things seen on real jars: it's clearest in the middle and darker/greener at the edges where you look
   // through more of it, it has sharp narrow highlights from a window plus a soft wide one, the base is thick and catches
   // light, and the shadow on the table has a bright patch where light is focused through it.
-  // drawn as simply as possible: one outline, a faint fill, no lids
-  const LINE = `fill="none" stroke="#2C2B27" stroke-opacity=".55" stroke-width="2" stroke-linejoin="round"`;
-  const GLASS = `fill="#FFFFFF" fill-opacity=".22"`;
+  // drawn like a quick pen sketch, seen from a little above: wobbly lines that sometimes break off
+  function sketch(paths, seed, op = .7, sw = 1.7) {
+    let st = seed >>> 0;
+    const rnd = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+    let out = "";
+    for (const pts of paths) {
+      const ph = [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3, rnd() * 6.3];
+      let len = 0, nextGap = 50 + rnd() * 120, gapLeft = 0, open = false;
+      for (let i = 0; i < pts.length; i++) {
+        if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+        const x = pts[i][0] + Math.sin(len * .045 + ph[0]) * 1.1 + Math.sin(len * .13 + ph[1]) * .45;
+        const y = pts[i][1] + Math.sin(len * .05 + ph[2]) * 1.1 + Math.sin(len * .11 + ph[3]) * .45;
+        if (len > nextGap && !gapLeft) { gapLeft = 3 + rnd() * 6; nextGap = len + 70 + rnd() * 140; open = false; continue; } // the pen lifts for a moment
+        if (gapLeft) { gapLeft -= i ? Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) : 0; if (gapLeft > 0) continue; gapLeft = 0; }
+        out += `${open ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; open = true;
+      }
+    }
+    return `<path d="${out}" fill="none" stroke="#2C2B27" stroke-opacity="${op}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  const arc = (cx, cy, rx, ry, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+  const seg = (x0, y0, x1, y1, n = 24) => Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]);
+  const quad = (x0, y0, cx, cy, x1, y1, n = 20) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; });
+  const PI = Math.PI;
+  const hatch = (cx, cy, rx, n, seed) => { // a pencilled shadow under the base
+    const ls = []; let st = seed;
+    for (let i = 0; i < n; i++) { st = (st * 9301 + 49297) % 233280; const t = i / (n - 1), x = cx - rx + t * rx * 2.1, y = cy + 3 + Math.sin(t * PI) * 6 + (st / 233280) * 3; ls.push(seg(x, y, x + 9, y - 5, 3)); }
+    return sketch(ls, seed, .32, 1.1);
+  };
   const JAR_ART = {
-    jar: { w: 210, h: 260,
-      back: `<path d="M60 10 H150 V32 Q190 40 190 76 V236 Q190 250 176 250 H34 Q20 250 20 236 V76 Q20 40 60 32 Z" ${GLASS}/>`,
-      front: `<path d="M60 10 H150 V32 Q190 40 190 76 V236 Q190 250 176 250 H34 Q20 250 20 236 V76 Q20 40 60 32 Z" ${LINE}/><path d="M36 92 V200" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>`,
-      room: { kind: "stack", l: 26, r: 184, b: 246, t: 70, at: () => 150 } },
-    bowl: { w: 240, h: 230,
-      back: `<path d="M64 24 A108 108 0 1 0 176 24 Z" ${GLASS}/>`,
-      front: `<path d="M64 24 A108 108 0 1 0 176 24" ${LINE}/><path d="M64 24 H176" ${LINE}/><path d="M40 90 Q32 120 42 150" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>`,
-      room: { kind: "stack", l: 18, r: 222, b: 222, t: 40, at: y => { const ys = 222 - y; return Math.max(46, 2 * Math.sqrt(Math.max(0, 100 * 100 - (ys - 118) ** 2)) - 16); } } },
-    bottle: { w: 150, h: 280,
-      back: `<path d="M52 10 H98 V60 Q140 72 140 112 V258 Q140 270 128 270 H22 Q10 270 10 258 V112 Q10 72 52 60 Z" ${GLASS}/>`,
-      front: `<path d="M52 10 H98 V60 Q140 72 140 112 V258 Q140 270 128 270 H22 Q10 270 10 258 V112 Q10 72 52 60 Z" ${LINE}/><path d="M26 124 V230" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>`,
-      room: { kind: "stack", l: 16, r: 134, b: 266, t: 110, at: () => 112 } },
-    // the tin, seen from a little above so you look inside
+    jar: { w: 210, h: 272,
+      back: () => sketch([arc(105, 20, 42, 9, PI, 2 * PI)], 11) + sketch([arc(105, 238, 83, 16, PI, 2 * PI, 50)], 13, .3, 1.3) + hatch(105, 254, 80, 16, 14),
+      front: () => sketch([arc(105, 20, 42, 9, 0, PI), seg(63, 20, 63, 38, 8), quad(63, 38, 24, 44, 22, 84), seg(22, 84, 22, 238), arc(105, 238, 83, 16, PI, 0, 50).reverse(),
+        seg(188, 238, 188, 84), quad(188, 84, 186, 44, 147, 38), seg(147, 38, 147, 20, 8)], 12),
+      room: { kind: "stack", l: 28, r: 182, b: 246, t: 80, at: () => 150 } },
+    bowl: { w: 240, h: 232,
+      back: () => sketch([arc(120, 30, 64, 13, PI, 2 * PI)], 21) + sketch([arc(120, 216, 32, 7, PI, 2 * PI, 20)], 23, .3, 1.3) + hatch(122, 222, 44, 9, 24),
+      front: () => sketch([arc(120, 30, 64, 13, 0, PI), arc(120, 112, 104, 104, Math.atan2(30 - 112, 184 - 120), Math.atan2(30 - 112, 56 - 120) + 2 * PI, 90), arc(120, 216, 32, 7, 0, PI, 20)], 22),
+      room: { kind: "stack", l: 18, r: 222, b: 208, t: 36, at: y => { const ys = 208 - y; return Math.max(46, 2 * Math.sqrt(Math.max(0, 104 * 104 - (ys - 112) ** 2)) - 20); } } },
+    bottle: { w: 150, h: 284,
+      back: () => sketch([arc(75, 14, 20, 5, PI, 2 * PI, 16)], 31) + sketch([arc(75, 262, 63, 12, PI, 2 * PI, 40)], 33, .3, 1.3) + hatch(75, 274, 60, 12, 34),
+      front: () => sketch([arc(75, 14, 20, 5, 0, PI, 16), seg(55, 14, 55, 64, 12), quad(55, 64, 12, 70, 12, 112), seg(12, 112, 12, 262), arc(75, 262, 63, 12, PI, 0, 40).reverse(),
+        seg(138, 262, 138, 112), quad(138, 112, 138, 70, 95, 64), seg(95, 64, 95, 14, 12)], 32),
+      room: { kind: "stack", l: 18, r: 132, b: 268, t: 110, at: () => 108 } },
+    // the tin: you look down into it
     tin: { w: 280, h: 200,
-      back: `<ellipse cx="140" cy="70" rx="128" ry="44" fill="#D9D6CC" stroke="#2C2B27" stroke-opacity=".55" stroke-width="2"/>`,
-      front: `<path d="M12 70 A128 44 0 0 0 268 70 V140 A128 44 0 0 1 12 140 Z" fill="#3A5276" stroke="#2C2B27" stroke-opacity=".55" stroke-width="2"/>`,
-      room: { kind: "floor", cx: 140, cy: 74, rx: 104, ry: 28, clip: "M0 -400 H280 V70 A128 44 0 0 1 0 70 Z" } },
+      back: () => sketch([arc(140, 64, 126, 40, PI, 2 * PI, 60)], 41) + sketch([arc(140, 92, 112, 30, PI, 2 * PI, 50)], 43, .3, 1.3) + hatch(140, 180, 120, 20, 44),
+      front: () => sketch([arc(140, 64, 126, 40, 0, PI, 60), seg(14, 64, 14, 140, 14), arc(140, 140, 126, 40, PI, 0, 60).reverse(), seg(266, 140, 266, 64, 14)], 42),
+      room: { kind: "floor", cx: 140, cy: 74, rx: 104, ry: 26, clip: "M0 -400 H280 V64 A126 40 0 0 1 0 64 Z" } },
   };
   const JAR_SHAPES = [["jar", "Jar"], ["bowl", "Bowl"], ["tin", "Tin"], ["bottle", "Bottle"]];
   const jarShape = () => { try { return localStorage.getItem("diary.jar") || "jar"; } catch { return "jar"; } };
@@ -1623,7 +1650,7 @@ export async function mount(root, state) {
     const svg = inner => `<svg viewBox="0 0 ${A.w} ${A.h}" width="${A.w}" height="${A.h}" aria-hidden="true">${inner}</svg>`;
     host.className = `jarwrap jar-${shape}`;
     host.style.width = A.w + "px"; host.style.height = A.h + "px";
-    host.innerHTML = `<div class="jar-back">${svg(A.back)}</div><div class="jar-room"${R.clip ? ` style="clip-path:path('${R.clip}')"` : ""}></div><div class="jar-front">${svg(A.front)}</div>${recs.length ? "" : `<p class="jar-empty typed">Empty for now. Open the sweet on today’s note.</p>`}`;
+    host.innerHTML = `<div class="jar-back">${svg(A.back())}</div><div class="jar-room"${R.clip ? ` style="clip-path:path('${R.clip}')"` : ""}></div><div class="jar-front">${svg(A.front())}</div>${recs.length ? "" : `<p class="jar-empty typed">Empty for now. Open the sweet on today’s note.</p>`}`;
     const room = host.querySelector(".jar-room");
     const sizeOf = d => [d.shape === "gum" ? 34 : d.shape === "bar" || d.shape === "pop" ? 30 : 26, d.shape === "gum" ? 12 : d.shape === "bar" ? 22 : 26];
     // where each sweet sits (centre points), shrinking them all if the container gets full
@@ -1668,6 +1695,31 @@ export async function mount(root, state) {
       el.style.transform = `scale(${sc.toFixed(3)}) rotate(${(seed * 37) % 70 - 35}deg)`;
       room.append(el);
     });
+  }
+  // shake the phone while looking at the jar and the sweets rattle around
+  let lastShake = 0, motionAsked = false;
+  function rattle(power) {
+    const room = root.querySelector(".jar-room"); if (!room) return;
+    room.querySelectorAll(".candy").forEach(c => {
+      const p = Math.min(1, power);
+      c.style.setProperty("--jx", ((Math.random() - .5) * 16 * p).toFixed(1) + "px");
+      c.style.setProperty("--jy", (-(Math.random() * 14 + 4) * p).toFixed(1) + "px");
+      c.style.setProperty("--jr", ((Math.random() - .5) * 70 * p).toFixed(0) + "deg");
+      c.classList.remove("rattle"); void c.offsetWidth; c.classList.add("rattle");
+    });
+  }
+  const onMotion = e => {
+    if (route().page !== "me") return;
+    const a = e.acceleration || e.accelerationIncludingGravity; if (!a) return;
+    const m = Math.hypot(a.x || 0, a.y || 0, a.z || 0) - (e.acceleration ? 0 : 9.8);
+    const now = performance.now();
+    if (Math.abs(m) > 6 && now - lastShake > 280) { lastShake = now; rattle(Math.abs(m) / 18); }
+  };
+  addEventListener("devicemotion", onMotion);
+  ctl.signal.addEventListener("abort", () => removeEventListener("devicemotion", onMotion));
+  async function askMotion() { // iPhone asks once before it shares shaking
+    if (motionAsked) return; motionAsked = true;
+    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch {} }
   }
   function showJarNote(t) {
     root.querySelectorAll(".jarnote").forEach(n => n.remove());
@@ -1867,7 +1919,7 @@ export async function mount(root, state) {
     else if (t.dataset.sweet) openSweet(t);
     else if (t.hasAttribute("data-freecandy")) toggleFreeCandy(t);
     else if (t.dataset.jarshape) { try { localStorage.setItem("diary.jar", t.dataset.jarshape); } catch {} drawJar(); }
-    else if (t.dataset.jarcandy) showJarNote(t);
+    else if (t.dataset.jarcandy) { askMotion(); showJarNote(t); }
     else if (t.dataset.abcolor || t.dataset.abmat) {
       const ym = t.dataset.ym, st = albumStyle(ym);
       if (t.dataset.abcolor) st.color = t.dataset.abcolor; else st.mat = t.dataset.abmat;

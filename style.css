@@ -1316,3 +1316,14 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 /* simple shape swatches to match */
 .jsw { border-width: 1.5px !important; border-top-width: 1.5px !important; background: none !important; }
 .jsw-tin { background: #3A5276 !important; border-radius: 2px 2px 12px 12px; }
+.jsw-tin { background: none !important; }
+/* a shaken sweet jumps, turns and drops back */
+.jar-room .candy { --jx: 0px; --jy: 0px; --jr: 0deg; }
+.jar-room .candy.rattle { animation: rattle .55s cubic-bezier(.3,.7,.4,1); }
+@keyframes rattle {
+  0% { translate: 0 0; rotate: 0deg; }
+  35% { translate: var(--jx) var(--jy); rotate: var(--jr); }
+  65% { translate: calc(var(--jx) * -.4) 1px; rotate: calc(var(--jr) * -.3); }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) { .jar-room .candy.rattle { animation: none; } }
