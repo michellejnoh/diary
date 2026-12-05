@@ -1,4 +1,4 @@
-export const VERSION = "85"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "86"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -557,8 +557,8 @@ export async function mount(root, state) {
           <a class="daynav" href="${hrefOf(prevK)}" data-nav="prev" aria-label="Previous day">‹</a>
           <button class="barbtn" data-decorate>${BAR_ICON.decorate}<span class="bl">Decorate</span></button>
           <a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a>
-          <button class="barbtn candybtn" data-freecandy aria-pressed="${freeCandy()}">${BAR_ICON.candy}<span class="bl">${freeCandy() ? "Free candy: on" : "Free candy"}</span></button>
           ${isToday ? `<span class="daynav off" aria-hidden="true">›</span>` : `<a class="daynav" href="${hrefOf(nextK)}" data-nav="next" aria-label="Next day">›</a>`}
+          <button class="candyswitch" data-freecandy role="switch" aria-checked="${freeCandy()}" aria-label="Free candy"><span class="cs-track"><span class="cs-knob"></span></span><span class="cs-label">Free candy</span></button>
         </div>
       </nav>`}
       ${editing ? `<div class="decobar" role="toolbar" aria-label="Decorate"></div>` : ""}`;
@@ -617,7 +617,7 @@ export async function mount(root, state) {
       try { await DeviceOrientationEvent.requestPermission(); } catch {} // iPhone asks once; without it they still roam, pulled straight down
     }
     try { localStorage.setItem("diary.freeCandy", on ? "1" : "0"); } catch {}
-    btn.setAttribute("aria-pressed", String(on)); btn.querySelector(".bl").textContent = on ? "Free candy: on" : "Free candy";
+    btn.setAttribute("aria-checked", String(on));
     await updateShelf(); shelf?.setFree(on);
   }
   const openedSweets = () => Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
@@ -708,7 +708,14 @@ export async function mount(root, state) {
       if (i.auto) Object.assign(i, sl);
       rowOf.set(i.id, [sl.row, sl.drop]);
     });
-    const add = slot(order.length);
+    // the add tile goes in the first free spot: one no auto-placed photo is using, and no photo you moved is sitting on.
+    // (it used to go after the last photo's number, so a photo moved away or a gap pushed it onto a new line)
+    const used = new Set(col.items.filter(i => i.kind === "photo" && i.auto).map(i => order.indexOf(i.ref)));
+    const moved = col.items.filter(i => i.kind === "photo" && !i.auto);
+    const covered = sl => moved.some(m => { const cx = m.x + m.w / 2, cy = m.y + m.w * .7; return cx > sl.x && cx < sl.x + sl.w && cy > sl.y && cy < sl.y + sl.w * 1.34; });
+    let ai = 0;
+    while (ai < order.length && (used.has(ai) || covered(slot(ai)))) ai++;
+    const add = slot(ai);
     return lookNow() === "loose" ? { ...add, w: Math.min(add.w, .42), rot: 0 } : add; // where the add tile goes
   }
 
@@ -783,22 +790,19 @@ export async function mount(root, state) {
       el.style.top = `calc(var(--bw) * ${yy})`;
       const it = col.items.find(i => i.id === el.dataset.id); if (it) it.y = yy;
     });
-    // the add button goes to the next free spot: if a moved photo covers its slot, it drops below everything
+    // the add button goes to the next free spot. Only a real overlap counts: neighbours in the loose layout touch a little
+    // and tilted photos have bigger bounding boxes, which used to push the tile onto a new line for no reason.
     const add = boardEl.querySelector(".ci-add");
     if (add) {
-      const a = add.getBoundingClientRect();
-      const hit = [...boardEl.querySelectorAll(".ci:not(.ci-add)")].some(el => {
-        const b = el.getBoundingClientRect();
-        return a.left < b.right - 8 && a.right > b.left + 8 && a.top < b.bottom - 8 && a.bottom > b.top + 8;
-      });
-      if (hit) {
-        // try right after the last photo; if that's taken or off the page, go below everything
-        const boxes = [...boardEl.querySelectorAll(".ci:not(.ci-add)")].map(el => ({ l: el.offsetLeft, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth, b: el.offsetTop + el.offsetHeight }));
-        const w = add.offsetWidth, h = add.offsetHeight;
-        const free = (l, t) => l + w <= bw + 4 && !boxes.some(o => l < o.r - 8 && l + w > o.l + 8 && t < o.b - 8 && t + h > o.t + 8);
-        const lastEl = boardEl.querySelector(`.ci-photo[data-id="${col.items.filter(i => i.kind === "photo").sort((x, y) => dayPhotos.findIndex(p => p.id === x.ref) - dayPhotos.findIndex(p => p.id === y.ref)).pop()?.id}"]`);
+      const boxes = [...boardEl.querySelectorAll(".ci:not(.ci-add)")].map(el => ({ l: el.offsetLeft, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth, b: el.offsetTop + el.offsetHeight }));
+      const w = add.offsetWidth, h = add.offsetHeight;
+      const overlap = (l, t) => boxes.reduce((m, o) => Math.max(m, Math.max(0, Math.min(l + w, o.r) - Math.max(l, o.l)) * Math.max(0, Math.min(t + h, o.b) - Math.max(t, o.t))), 0) / (w * h);
+      const ok = (l, t) => l >= -2 && l + w <= bw + 4 && overlap(l, t) < .22;
+      let l = add.offsetLeft, t = add.offsetTop;
+      if (!ok(l, t)) {
         let spot = null;
-        if (lastEl) { const l = lastEl.offsetLeft + lastEl.offsetWidth + gap, t = lastEl.offsetTop; if (free(l, t)) spot = [l, t]; }
+        // first look along the same line, then below everything
+        for (let x = 0; x + w <= bw + 4 && !spot; x += bw * .04) if (ok(x, t)) spot = [x, t];
         if (!spot) spot = [.01 * bw, Math.max(0, ...boxes.map(o => o.b)) + gap + 14];
         add.style.left = `${spot[0]}px`; add.style.top = `${spot[1]}px`;
       }

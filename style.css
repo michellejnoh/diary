@@ -1285,3 +1285,17 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .jarnote { position: absolute; z-index: 6; width: 200px; }
 .jarnote .fortune { position: relative; right: auto; top: auto; max-width: none; width: 100%; }
 .jn-date { display: block; font: 600 11px/1 "Stamp", var(--type); letter-spacing: .1em; color: #A8342A; margin-bottom: 4px; }
+
+/* Free candy: a small switch tucked at the right end of the bottom bar */
+.botbar .barin { position: relative; }
+.candyswitch {
+  position: absolute; right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; padding: 4px 2px; cursor: pointer; color: var(--ink);
+}
+.cs-track { position: relative; width: 30px; height: 17px; border-radius: 9px; background: rgba(44,43,39,.18); box-shadow: inset 0 1px 2px rgba(0,0,0,.2); transition: background .2s; }
+.cs-knob { position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; transition: transform .2s;
+  background: repeating-conic-gradient(#D62828 0 30deg, #FFFFFF 30deg 60deg); box-shadow: 0 1px 2px rgba(0,0,0,.3), inset 0 0 0 .5px rgba(0,0,0,.2); }
+.candyswitch[aria-checked="true"] .cs-track { background: #E7B7AE; }
+.candyswitch[aria-checked="true"] .cs-knob { transform: translateX(13px) rotate(160deg); }
+.cs-label { font: 400 8.5px/1 var(--type); color: var(--pencil); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .cs-track, .cs-knob { transition: none; } }
