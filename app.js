@@ -1,4 +1,4 @@
-export const VERSION = "86"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "87"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -1584,46 +1584,160 @@ export async function mount(root, state) {
   }
 
   // ---------- the sweet jar on Profile ----------
+  // Each container is drawn in two layers around the sweets: the back (inside walls, far side of the glass, shadow on the
+  // table) and the front (near side of the glass with its highlights and darker edges, rims, lids). Glass reads as glass
+  // from a few things seen on real jars: it's clearest in the middle and darker/greener at the edges where you look
+  // through more of it, it has sharp narrow highlights from a window plus a soft wide one, the base is thick and catches
+  // light, and the shadow on the table has a bright patch where light is focused through it.
+  const JAR_ART = {
+    jar: { w: 230, h: 300,
+      back: `<defs>
+          <linearGradient id="jg" x1="0" x2="1"><stop offset="0" stop-color="#9FB5A8" stop-opacity=".55"/><stop offset=".12" stop-color="#DDE8E1" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".06"/><stop offset=".88" stop-color="#DDE8E1" stop-opacity=".2"/><stop offset="1" stop-color="#9FB5A8" stop-opacity=".5"/></linearGradient>
+          <radialGradient id="jsh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2A2214" stop-opacity=".38"/><stop offset="1" stop-color="#2A2214" stop-opacity="0"/></radialGradient>
+          <radialGradient id="jca" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6D8" stop-opacity=".7"/><stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="118" cy="288" rx="112" ry="13" fill="url(#jsh)"/><ellipse cx="128" cy="286" rx="40" ry="5" fill="url(#jca)"/>
+        <path d="M20 96 Q20 78 40 72 L64 66 L64 54 L166 54 L166 66 L190 72 Q210 78 210 96 L210 262 Q210 284 115 286 Q20 284 20 262 Z" fill="url(#jg)"/>
+        <ellipse cx="115" cy="262" rx="86" ry="13" fill="none" stroke="#fff" stroke-opacity=".35"/>`,
+      front: `<defs>
+          <linearGradient id="jhl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".35" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="jsoft" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="jbase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9D8CE" stop-opacity=".2"/><stop offset=".6" stop-color="#8FA89A" stop-opacity=".45"/><stop offset="1" stop-color="#5E7568" stop-opacity=".5"/></linearGradient>
+          <linearGradient id="lidside" x1="0" x2="1"><stop offset="0" stop-color="#6E706A"/><stop offset=".08" stop-color="#B9BBB4"/><stop offset=".2" stop-color="#E9EAE5"/><stop offset=".32" stop-color="#9C9E97"/><stop offset=".55" stop-color="#C8CAC3"/><stop offset=".75" stop-color="#85877F"/><stop offset=".9" stop-color="#B2B4AC"/><stop offset="1" stop-color="#5D5F59"/></linearGradient>
+          <radialGradient id="lidtop" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#F1F2EE"/><stop offset=".55" stop-color="#BFC1BA"/><stop offset="1" stop-color="#8A8C85"/></radialGradient>
+          <pattern id="knurl" width="3.2" height="10" patternUnits="userSpaceOnUse"><rect width="1.1" height="10" fill="#000" opacity=".16"/></pattern></defs>
+        <path d="M20 96 Q20 78 40 72 L64 66 L64 54 L166 54 L166 66 L190 72 Q210 78 210 96 L210 262 Q210 284 115 286 Q20 284 20 262 Z" fill="none" stroke="#7F978A" stroke-opacity=".55" stroke-width="2.2"/>
+        <path d="M24 98 Q24 82 42 76" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.4"/>
+        <path d="M64 60 H166 M64 64 H166" stroke="#7F978A" stroke-opacity=".35"/>
+        <path d="M66 57 q50 4 98 0 M66 61 q50 4 98 0" fill="none" stroke="#fff" stroke-opacity=".4"/>
+        <rect x="34" y="86" width="13" height="176" rx="6.5" fill="url(#jhl)"/>
+        <rect x="54" y="92" width="34" height="168" rx="17" fill="url(#jsoft)"/>
+        <rect x="190" y="96" width="5" height="150" rx="2.5" fill="#fff" opacity=".35"/>
+        <path d="M22 258 Q22 282 115 284 Q208 282 208 258 L208 268 Q208 286 115 288 Q22 286 22 268 Z" fill="url(#jbase)"/>
+        <ellipse cx="96" cy="276" rx="46" ry="3" fill="#fff" opacity=".45"/>
+        <path d="M54 22 L54 48 Q115 58 176 48 L176 22 Z" fill="url(#lidside)"/><path d="M54 22 L54 48 Q115 58 176 48 L176 22 Z" fill="url(#knurl)"/>
+        <ellipse cx="115" cy="22" rx="61" ry="10" fill="url(#lidtop)" stroke="#6E706A" stroke-width=".8"/>
+        <ellipse cx="115" cy="21" rx="48" ry="7" fill="none" stroke="#fff" stroke-opacity=".5"/>
+        <path d="M54 48 Q115 58 176 48" fill="none" stroke="#4E504A" stroke-width="1.2"/>`,
+      room: { kind: "stack", l: 28, r: 202, b: 270, t: 92, at: () => 158 } },
+    bowl: { w: 260, h: 250,
+      back: `<defs>
+          <radialGradient id="bg" cx=".5" cy=".52" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".78" stop-color="#E3ECE6" stop-opacity=".16"/><stop offset=".95" stop-color="#9FB5A8" stop-opacity=".5"/><stop offset="1" stop-color="#7F978A" stop-opacity=".6"/></radialGradient>
+          <radialGradient id="bsh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2A2214" stop-opacity=".36"/><stop offset="1" stop-color="#2A2214" stop-opacity="0"/></radialGradient>
+          <radialGradient id="bca" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6D8" stop-opacity=".75"/><stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="134" cy="240" rx="98" ry="10" fill="url(#bsh)"/><ellipse cx="146" cy="238" rx="34" ry="4" fill="url(#bca)"/>
+        <path d="M66 34 A114 114 0 1 0 194 34 Z" fill="url(#bg)"/>
+        <ellipse cx="130" cy="34" rx="64" ry="10" fill="#E3ECE6" fill-opacity=".25" stroke="#7F978A" stroke-opacity=".45"/>`,
+      front: `<defs>
+          <radialGradient id="bedge" cx=".5" cy=".52" r=".5"><stop offset=".8" stop-color="#7F978A" stop-opacity="0"/><stop offset=".97" stop-color="#7F978A" stop-opacity=".35"/><stop offset="1" stop-color="#5E7568" stop-opacity=".55"/></radialGradient></defs>
+        <path d="M66 34 A114 114 0 1 0 194 34" fill="url(#bedge)" stroke="#7F978A" stroke-opacity=".5" stroke-width="2"/>
+        <path d="M66 34 A64 10 0 0 0 194 34" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.2"/>
+        <path d="M68 38 A62 9 0 0 0 192 38" fill="none" stroke="#7F978A" stroke-opacity=".4"/>
+        <path d="M40 92 Q30 130 46 172" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/>
+        <path d="M58 70 Q48 92 50 116" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M214 110 Q222 140 210 176" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="130" cy="232" rx="40" ry="6" fill="#8FA89A" fill-opacity=".35" stroke="#fff" stroke-opacity=".4"/>`,
+      room: { kind: "stack", l: 22, r: 238, b: 226, t: 52, at: y => { const ys = 226 - y; return Math.max(50, 2 * Math.sqrt(Math.max(0, 104 * 104 - (ys - 128) ** 2)) - 18); } } },
+    bottle: { w: 170, h: 320,
+      back: `<defs>
+          <linearGradient id="og" x1="0" x2="1"><stop offset="0" stop-color="#8DA897" stop-opacity=".55"/><stop offset=".14" stop-color="#DDE8E1" stop-opacity=".2"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset=".86" stop-color="#DDE8E1" stop-opacity=".2"/><stop offset="1" stop-color="#8DA897" stop-opacity=".5"/></linearGradient>
+          <radialGradient id="osh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2A2214" stop-opacity=".38"/><stop offset="1" stop-color="#2A2214" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="90" cy="310" rx="84" ry="10" fill="url(#osh)"/>
+        <path d="M58 70 L58 92 Q14 104 12 140 L12 290 Q12 306 85 308 Q158 306 158 290 L158 140 Q156 104 112 92 L112 70 Z" fill="url(#og)"/>`,
+      front: `<defs>
+          <linearGradient id="ohl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".4" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <linearGradient id="cork" x1="0" x2="1"><stop offset="0" stop-color="#8E6438"/><stop offset=".3" stop-color="#C99A62"/><stop offset=".6" stop-color="#B5854F"/><stop offset="1" stop-color="#7A532C"/></linearGradient>
+          <pattern id="cspk" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#5E3E1E" opacity=".45"/><circle cx="5.5" cy="5" r=".6" fill="#5E3E1E" opacity=".35"/></pattern>
+          <linearGradient id="obase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9D8CE" stop-opacity=".15"/><stop offset="1" stop-color="#5E7568" stop-opacity=".5"/></linearGradient></defs>
+        <path d="M58 70 L58 92 Q14 104 12 140 L12 290 Q12 306 85 308 Q158 306 158 290 L158 140 Q156 104 112 92 L112 70 Z" fill="none" stroke="#7F978A" stroke-opacity=".55" stroke-width="2.2"/>
+        <rect x="22" y="138" width="11" height="150" rx="5.5" fill="url(#ohl)"/>
+        <path d="M30 120 Q44 104 60 100" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>
+        <rect x="142" y="140" width="4" height="120" rx="2" fill="#fff" opacity=".35"/>
+        <path d="M14 286 Q14 302 85 304 Q156 302 156 286 L156 294 Q156 308 85 310 Q14 308 14 294 Z" fill="url(#obase)"/>
+        <rect x="54" y="62" width="62" height="10" rx="4" fill="#DDE8E1" fill-opacity=".4" stroke="#7F978A" stroke-opacity=".6"/>
+        <path d="M60 14 L60 66 Q85 72 110 66 L110 14 Z" fill="url(#cork)"/><path d="M60 14 L60 66 Q85 72 110 66 L110 14 Z" fill="url(#cspk)"/>
+        <ellipse cx="85" cy="14" rx="25" ry="6" fill="#D9B07A" stroke="#8E6438" stroke-width=".8"/><ellipse cx="85" cy="14" rx="25" ry="6" fill="url(#cspk)"/>`,
+      room: { kind: "stack", l: 20, r: 150, b: 296, t: 136, at: () => 120 } },
+    // the tin is seen from above at an angle, so you look into it; the lid leans behind
+    tin: { w: 300, h: 250,
+      back: `<defs>
+          <radialGradient id="tlid" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#3D5F8E"/><stop offset=".8" stop-color="#27436A"/><stop offset="1" stop-color="#1B2F4D"/></radialGradient>
+          <linearGradient id="tin1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8E928D"/><stop offset=".45" stop-color="#D9DCD6"/><stop offset="1" stop-color="#B7BBB4"/></linearGradient>
+          <radialGradient id="tfloor" cx=".5" cy=".4" r=".65"><stop offset="0" stop-color="#E4E6E1"/><stop offset="1" stop-color="#A9ADA6"/></radialGradient>
+          <radialGradient id="tsh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2A2214" stop-opacity=".4"/><stop offset="1" stop-color="#2A2214" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="156" cy="232" rx="150" ry="16" fill="url(#tsh)"/>
+        <g transform="rotate(-7 150 50)"><ellipse cx="150" cy="54" rx="132" ry="44" fill="url(#tlid)" stroke="#C9A44A" stroke-width="5"/>
+          <ellipse cx="150" cy="54" rx="104" ry="32" fill="none" stroke="#C9A44A" stroke-width="1.5" stroke-dasharray="2 5"/>
+          <text x="150" y="61" text-anchor="middle" font-family="'Alfa Slab One', Georgia, serif" font-size="22" fill="#E8D7A2" opacity=".9">Sweets</text></g>
+        <ellipse cx="150" cy="128" rx="140" ry="52" fill="#C9A44A"/>
+        <ellipse cx="150" cy="128" rx="134" ry="48" fill="url(#tin1)"/>
+        <ellipse cx="150" cy="150" rx="122" ry="38" fill="url(#tfloor)"/>`,
+      front: `<defs>
+          <linearGradient id="twall" x1="0" x2="1"><stop offset="0" stop-color="#16263F"/><stop offset=".2" stop-color="#2E4B73"/><stop offset=".45" stop-color="#4A6C9C"/><stop offset=".7" stop-color="#2E4B73"/><stop offset="1" stop-color="#14233A"/></linearGradient>
+          <pattern id="tdot" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.6" fill="#E8D7A2" opacity=".55"/></pattern></defs>
+        <path d="M10 128 A140 52 0 0 0 290 128 L290 190 A140 52 0 0 1 10 190 Z" fill="url(#twall)"/>
+        <path d="M10 128 A140 52 0 0 0 290 128 L290 190 A140 52 0 0 1 10 190 Z" fill="url(#tdot)"/>
+        <path d="M10 140 A140 52 0 0 0 290 140" fill="none" stroke="#C9A44A" stroke-width="3"/>
+        <path d="M10 184 A140 52 0 0 0 290 184" fill="none" stroke="#C9A44A" stroke-width="3"/>
+        <path d="M10 128 A140 52 0 0 0 290 128" fill="none" stroke="#E9D9A6" stroke-width="3"/>
+        <path d="M60 158 A140 52 0 0 0 110 172" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5" stroke-linecap="round"/>
+        <text x="150" y="208" text-anchor="middle" font-family="'Stamp', 'Arial Narrow', sans-serif" font-size="15" letter-spacing="5" fill="#E8D7A2">SWEETS</text>`,
+      room: { kind: "floor", cx: 150, cy: 150, rx: 112, ry: 32, clip: "M0 -400 H300 V128 A140 52 0 0 1 0 128 Z" } },
+  };
   const JAR_SHAPES = [["jar", "Jar"], ["bowl", "Bowl"], ["tin", "Tin"], ["bottle", "Bottle"]];
   const jarShape = () => { try { return localStorage.getItem("diary.jar") || "jar"; } catch { return "jar"; } };
-  // the inside of each container: width at a given height from the bottom (so a bowl gets narrower), and how tall it is
-  const JAR_ROOM = {
-    jar:    { w: 196, h: 214, at: y => 196 },
-    bowl:   { w: 236, h: 190, at: y => { const R = 124, c = y - 100; return Math.max(60, 2 * Math.sqrt(Math.max(0, R * R - c * c)) - 16); } },
-    tin:    { w: 250, h: 118, at: y => 250 },
-    bottle: { w: 132, h: 236, at: y => 132 },
-  };
   async function drawJar() {
     const host = root.querySelector("#jar"); if (!host) return;
-    const shape = jarShape();
+    const shape = jarShape(), A = JAR_ART[shape] || JAR_ART.jar, R = A.room;
     root.querySelectorAll("[data-jarshape]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.jarshape === shape)));
     const recs = Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
       .map(k => ({ k: k.slice(12), r: sweetRec(k.slice(12)) })).filter(x => x.r?.opened);
     const [{ SWEETS }, { candyEl }] = await Promise.all([sweets(), import(`./candies.js?v=${VERSION}`)]);
+    const svg = inner => `<svg viewBox="0 0 ${A.w} ${A.h}" width="${A.w}" height="${A.h}" aria-hidden="true">${inner}</svg>`;
     host.className = `jarwrap jar-${shape}`;
-    host.innerHTML = `<div class="jar-back"></div><div class="jar-room"></div><div class="jar-front"></div>${recs.length ? "" : `<p class="jar-empty typed">Empty for now. Open the sweet on today’s note.</p>`}`;
-    const room = host.querySelector(".jar-room"), R = JAR_ROOM[shape];
-    // stack them from the bottom, row by row, a little jumbled; shrink them all if the jar gets full
+    host.style.width = A.w + "px"; host.style.height = A.h + "px";
+    host.innerHTML = `<div class="jar-back">${svg(A.back)}</div><div class="jar-room"${R.clip ? ` style="clip-path:path('${R.clip}')"` : ""}></div><div class="jar-front">${svg(A.front)}</div>${recs.length ? "" : `<p class="jar-empty typed">Empty for now. Open the sweet on today’s note.</p>`}`;
+    const room = host.querySelector(".jar-room");
+    const sizeOf = d => [d.shape === "gum" ? 34 : d.shape === "bar" || d.shape === "pop" ? 30 : 26, d.shape === "gum" ? 12 : d.shape === "bar" ? 22 : 26];
+    // where each sweet sits (centre points), shrinking them all if the container gets full
     const pack = sc => {
-      const out = []; let y = 0, x = 0, rowH = 0, rowW = R.at(0), row = 0;
-      for (const { r } of recs) {
-        const d = SWEETS[r.i % SWEETS.length];
-        const w = (d.shape === "gum" ? 34 : d.shape === "bar" ? 30 : d.shape === "pop" ? 30 : 26) * sc, h = (d.shape === "gum" ? 12 : d.shape === "bar" ? 22 : 26) * sc;
-        if (x + w > rowW) { y += rowH * .8; x = 0; rowH = 0; row++; rowW = R.at(y + h / 2); }
-        out.push({ x: x + (R.w - rowW) / 2 + (row % 2 ? 6 : 0) * sc, y, w, h });
-        x += w * .92; rowH = Math.max(rowH, h);
+      const out = [];
+      if (R.kind === "stack") { // piled up from the bottom, row by row
+        let y = 0, x = 0, rowH = 0, row = 0, rowW = R.at(0);
+        for (const { r } of recs) {
+          const [w0, h0] = sizeOf(SWEETS[r.i % SWEETS.length]), w = w0 * sc, h = h0 * sc;
+          if (x + w > rowW) { y += rowH * .78; x = 0; rowH = 0; row++; rowW = R.at(y + h / 2); }
+          const left = (R.l + R.r) / 2 - rowW / 2 + x + (row % 2 ? 5 * sc : 0);
+          out.push({ cx: left + w / 2, cy: R.b - y - h / 2, w, h });
+          x += w * .9; rowH = Math.max(rowH, h);
+        }
+        return { out, full: R.b - y - rowH < R.t };
       }
-      return { out, top: y + rowH };
+      // the tin: laid on the floor from the back to the front, then heaped in layers
+      let layer = 0, k = 0;
+      while (k < recs.length && layer < 30) {
+        const lift = layer * 9 * sc, shrink = 1 - layer * .12;
+        for (let yy = -R.ry * .8; yy <= R.ry * .9 && k < recs.length; yy += 14 * sc) {
+          const half = R.rx * shrink * Math.sqrt(Math.max(0, 1 - (yy / R.ry) ** 2));
+          for (let xx = -half + 13 * sc; xx <= half - 13 * sc && k < recs.length; xx += 23 * sc) {
+            const [w0, h0] = sizeOf(SWEETS[recs[k].r.i % SWEETS.length]);
+            out.push({ cx: R.cx + xx + (layer % 2 ? 9 * sc : 0), cy: R.cy + yy - lift, w: w0 * sc, h: h0 * sc }); k++;
+          }
+        }
+        layer++;
+      }
+      return { out, full: layer > 4 };
     };
     let sc = 1, res = pack(1);
-    while (res.top > R.h && sc > .3) { sc *= .9; res = pack(sc); }
-    recs.forEach(({ k, r }, n) => {
-      const p = res.out[n], { el } = candyEl(SWEETS[r.i % SWEETS.length]);
+    while (res.full && sc > .3) { sc *= .9; res = pack(sc); }
+    const items = recs.map((x, n) => ({ ...x, p: res.out[n] }));
+    if (R.kind === "floor") items.sort((a, b) => a.p.cy - b.p.cy); // further back first
+    items.forEach(({ k, r, p }) => {
+      const { el } = candyEl(SWEETS[r.i % SWEETS.length]);
       const seed = [...k].reduce((a, c) => a + c.charCodeAt(0), 0);
       el.classList.add("injar"); el.dataset.jarcandy = k; el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
       el.setAttribute("aria-label", `Sweet from ${k}`);
-      el.style.left = p.x + "px"; el.style.bottom = (p.y + (seed % 5) - 2) + "px";
-      el.style.transform = `scale(${sc}) rotate(${(seed * 37) % 70 - 35}deg)`; el.style.transformOrigin = "0 100%";
+      el.style.left = (p.cx - p.w / sc / 2) + "px"; el.style.top = (p.cy - p.h / sc / 2 + (seed % 5) - 2) + "px";
+      el.style.transform = `scale(${sc.toFixed(3)}) rotate(${(seed * 37) % 70 - 35}deg)`;
       room.append(el);
     });
   }

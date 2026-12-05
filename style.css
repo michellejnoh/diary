@@ -1299,3 +1299,17 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .candyswitch[aria-checked="true"] .cs-knob { transform: translateX(13px) rotate(160deg); }
 .cs-label { font: 400 8.5px/1 var(--type); color: var(--pencil); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cs-track, .cs-knob { transition: none; } }
+
+/* sweet jar, drawn: the old box-and-gradient versions are switched off */
+.jarwrap .jar-back, .jarwrap .jar-front, .jarwrap .jar-room {
+  position: absolute; inset: 0; left: 0; right: 0; top: 0; bottom: 0; width: auto; height: auto;
+  background: none; box-shadow: none; border-radius: 0; clip-path: none; transform: none;
+}
+.jarwrap .jar-back::before, .jarwrap .jar-back::after, .jarwrap .jar-front::before, .jarwrap .jar-front::after { content: none; }
+.jarwrap svg { display: block; overflow: visible; }
+.jarwrap .jar-room .candy { position: absolute; }
+.jarwrap .jar-room .candy.glass .c-tex { opacity: .9; }
+.jarwrap { margin: 34px auto 18px; }
+
+/* the Free candy switch sits a touch lower */
+.candyswitch { top: calc(50% + 4px); }
