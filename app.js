@@ -1,4 +1,4 @@
-export const VERSION = "83"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "84"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -480,6 +480,7 @@ export async function mount(root, state) {
     const r = route();
     if (r.page === "archive") await renderArchive(); else if (r.page === "me") await renderMe(); else if (r.page === "month") await renderMonth(r.month); else await renderDay(r.date);
     watchBars();
+    updateShelf();
     if (state.viewer && r.page === "day") openViewer(state.viewer, false);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (flip && !reduce && r.page === "day") {
@@ -604,6 +605,19 @@ export async function mount(root, state) {
     const { FORTUNES } = await sweets();
     return FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
   }
+  // the unwrapped sweets roll along the bottom of the day pages (the 12 most recent)
+  let shelf = null;
+  const openedSweets = () => Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
+    .map(k => sweetRec(k.slice(12))).filter(r => r?.opened).map(r => r.i).slice(-12);
+  async function updateShelf() {
+    if (route().page !== "day" || state.decorating) { shelf?.hide(); return; }
+    const list = openedSweets();
+    if (!list.length && !shelf) return;
+    const { SWEETS } = await sweets();
+    if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); if (ctl.signal.aborted) return; shelf = createShelf(SWEETS); }
+    shelf.show(list);
+  }
+  ctl.signal.addEventListener("abort", () => shelf?.destroy());
   async function openSweet(btn) {
     const k = btn.dataset.sweet, rec = sweetRec(k); if (!rec || rec.opened || btn.dataset.busy) return;
     btn.dataset.busy = "1";
@@ -614,6 +628,10 @@ export async function mount(root, state) {
     const spot = btn.closest(".sweetspot"); if (!spot) return;
     spot.classList.add("is-open");
     spot.innerHTML = `<div class="sweet opened smoothing" aria-hidden="true">${wrapperSVG(rec.i)}</div>${fortuneHTML(fortune, true)}`;
+    // the sweet itself falls out and rolls down to the others
+    const r = spot.getBoundingClientRect(), floor = innerHeight - (root.querySelector(".botbar")?.offsetHeight || 70);
+    if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); shelf = createShelf((await sweets()).SWEETS); shelf.show(openedSweets().slice(0, -1)); }
+    shelf.drop(rec.i, r.left + r.width / 2, floor - r.bottom, openedSweets().join(","));
   }
   // if the diary is left open overnight, the sweet still turns up at 5
   const sweetTimer = setInterval(() => {
@@ -724,7 +742,7 @@ export async function mount(root, state) {
     const addSlot = layoutAuto();
     const add = state.decorating ? "" : `
       <div class="ci ci-add" data-row="${addSlot.row}" data-vrow="${addSlot.row}" data-drop="${addSlot.drop}" style="${pos({ ...addSlot, rot: 0, z: 0 })}">
-        <button class="add-tile" data-camera>${CAMERA}<span>${touch() ? "Take a photo" : "Add photos"}</span></button>
+        <span class="tape" aria-hidden="true"></span><button class="add-tile" data-camera>${CAMERA}<span>${touch() ? "Take a photo" : "Add photos"}</span></button>
         <span class="add-more">${touch() ? `<button class="link small" data-library>library</button><span class="dot">·</span>` : ""}<button class="link small" data-pastephoto>paste</button></span>
       </div>`;
     boardEl.innerHTML = col.items.map(itemHTML).join("") + add;

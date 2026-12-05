@@ -1178,3 +1178,46 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .addrow .ico { min-width: 0; width: 56px; flex: 1 0 56px; padding: 6px 2px 5px; }
 .addrow .il { white-space: normal; text-align: center; line-height: 1.05; max-width: 52px; }
 .addrow .il { overflow-wrap: normal; word-break: keep-all; font-size: 9px; max-width: 56px; }
+
+/* the add-photo print: the same white frame as the photos, with the page showing through where the picture would be */
+.ci-add { container-type: inline-size; }
+.ci-add .tape { top: -3.5cqw; height: 8cqw; left: 50%; width: 44%; transform: translateX(-50%) rotate(-3deg); z-index: 2; }
+.add-tile, .add-tile:hover,
+.pagewrap.dark .add-tile, .pagewrap.paper-album .add-tile, .pagewrap.paper-kraft .add-tile {
+  box-sizing: border-box; width: 100%; aspect-ratio: auto; margin: 0; padding: 0;
+  border: solid var(--paper); border-width: 3.5cqw 3.5cqw 4.5cqw; border-radius: 0;
+  background: transparent; transform: none;
+  box-shadow: 0 1px 1px rgba(40,40,34,.2), 0 8px 18px -10px rgba(40,40,34,.5), inset 0 0 0 1px rgba(44,43,39,.08);
+}
+.add-tile > * { position: relative; }
+.add-tile::before { content: ""; display: block; aspect-ratio: 4 / 5; width: 100%; }
+.add-tile { display: grid; place-items: center; }
+.add-tile::before, .add-tile > .cam, .add-tile > span { grid-area: 1 / 1; }
+.add-tile > .cam { align-self: center; margin-top: -1.6em; }
+.add-tile > span { align-self: center; margin-top: 2.4em; }
+.add-tile:hover { background: rgba(44,43,39,.04); }
+.pagewrap.dark .add-tile { color: #EEEBE2; }
+
+/* archive tweaks */
+.album-cap { margin-top: 26px; }
+.todaybox { justify-content: center; }
+.todaybox::before { display: none; }
+.tb-label { font: 400 22px/1.3 var(--pen); background: none; padding: 4px 2px 0; letter-spacing: 0; color: #26252A; filter: url(#pen); transform: rotate(-4deg); }
+
+/* ---------- sweets rolling along the bottom ---------- */
+.candyshelf { position: fixed; left: 0; right: 0; bottom: calc(var(--both, 70px) - 3px); height: 0; z-index: 29; pointer-events: none; }
+.candyshelf[hidden] { display: none; }
+.candy { position: absolute; left: 0; bottom: 0; pointer-events: auto; touch-action: none; cursor: pointer; will-change: transform; }
+.candy .c-body, .candy .c-shade, .candy .c-sheen { position: absolute; inset: 0; border-radius: 50%; }
+.candy .c-body { overflow: hidden; }
+.candy.c-block .c-body { border-radius: var(--cr, 4px); }
+.candy.c-block .c-shade, .candy.c-block .c-sheen { border-radius: inherit; }
+.candy .c-tex { position: absolute; inset: 0; border-radius: inherit; display: grid; place-items: center; }
+.candy .c-tex svg { width: 70%; height: 70%; }
+.candy.glass .c-tex { filter: saturate(1.15); opacity: .94; }
+.candy.glass .c-body { box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.candy .c-shade, .candy .c-sheen { pointer-events: none; }
+.candy .c-shadow { position: absolute; left: 8%; right: 8%; bottom: -3px; height: 6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(30,20,5,.4), transparent); }
+.add-tile { grid-template-columns: 100%; }
+.candyshelf { bottom: calc(var(--both, 70px) + 3px); }
+.candyshelf { z-index: 31; }
