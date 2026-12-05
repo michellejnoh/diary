@@ -168,8 +168,18 @@ export function wrapperSVG(i) {
   for (let k = 16; k >= 0; k--) pts.push(`${(k * W / 16).toFixed(1)},${(H - (k % 2) * 2.5 - (k % 3)).toFixed(1)}`);
   for (let k = 10; k >= 0; k--) pts.push(`${((k % 2) * 3 + (k % 3)).toFixed(1)},${(k * H / 10).toFixed(1)}`);
   const poly = pts.join(" ");
-  return `<svg ${NS} viewBox="0 0 120 74" aria-hidden="true"><defs>${pf}<clipPath id="${id}c"><polygon points="${poly}"/></clipPath>
+  // crumples: the same bumpy surface both bends the print and shades it, so the creases run through the pattern and the name
+  const crumple = `<filter id="${id}k" x="-6%" y="-8%" width="112%" height="116%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".05 .08" numOctaves="2" seed="${i * 7 + 3}" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="${foil ? 3.5 : 4}" xChannelSelector="R" yChannelSelector="G" result="warp"/>
+      <feTurbulence type="turbulence" baseFrequency=".07 .1" numOctaves="3" seed="${i * 7 + 3}" result="ridges"/>
+      <feDiffuseLighting in="ridges" surfaceScale="${foil ? 3 : 2}" lighting-color="#fff" result="light"><feDistantLight azimuth="235" elevation="${foil ? 45 : 60}"/></feDiffuseLighting>
+      <feComposite in="warp" in2="light" operator="arithmetic" k1="${foil ? 1.35 : 1.15}" k2="0" k3="0" k4="0" result="lit"/>
+      <feComposite in="lit" in2="warp" operator="in"/>
+    </filter>`;
+  return `<svg ${NS} viewBox="0 0 120 74" aria-hidden="true"><defs>${pf}${crumple}<clipPath id="${id}c"><polygon points="${poly}"/></clipPath>
       <linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${d.c2}"/><stop offset=".5" stop-color="${d.c1}"/><stop offset="1" stop-color="${d.c3}"/></linearGradient></defs>
+    <g filter="url(#${id}k)">
     <polygon points="${poly}" fill="${foil ? `url(#${id}f)` : base}" opacity="${clear ? .7 : 1}"/>
     <g clip-path="url(#${id}c)">
       ${pf && !foil ? `<rect width="120" height="74" fill="url(#${id})"/>` : ""}
@@ -177,7 +187,7 @@ export function wrapperSVG(i) {
       <path d="M0 20 L120 26 M0 52 L120 46 M38 0 L44 74 M84 0 L78 74" stroke="#fff" stroke-width="1.2" opacity=".35"/>
       <path d="M0 21 L120 27 M0 53 L120 47 M39 0 L45 74 M85 0 L79 74" stroke="#000" stroke-width=".8" opacity=".14"/>
       ${clear ? "" : logo(60, 42, d.name, d.name.length > 10 ? 11 : 13, d.shape === "bar" ? (d.c1 === "#F2E6CF" ? "#FFFFFF" : d.c1) : d.c3, "rgba(0,0,0,.25)", -3)}
-    </g></svg>`;
+    </g></g></svg>`;
 }
 
 // fortunes for when the internet can't be reached

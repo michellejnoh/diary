@@ -1159,3 +1159,22 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .sweetspot.shape-pop .fortune { top: -10px; right: 50px; }
 .sweetspot.is-open { width: 92px; top: -30px; }
 .sweetspot.is-open .fortune { top: -46px; right: 64px; }
+
+/* + menu: one row; Paper scraps and Misc. items open a strip above it */
+.decoscroll:has(.addrow) { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; }
+.addrow, .substrip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.addrow::-webkit-scrollbar, .substrip::-webkit-scrollbar { display: none; }
+.substrip { padding: 6px; margin: 0 -2px; background: rgba(247,245,239,.75); border: 1px solid rgba(44,43,39,.14); border-radius: 3px; animation: strip-up .22s ease-out both; }
+@keyframes strip-up { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .substrip { animation: none; } }
+
+/* albums lie flatter */
+.album { transform: perspective(900px) rotateX(6deg) rotateZ(-1deg); }
+.album:hover { transform: perspective(900px) rotateX(4deg) rotateZ(-.5deg) translateY(-3px); }
+
+/* Today: typed on a strip of tape, not stamped */
+.tb-label { font: 400 15px/1 var(--type); letter-spacing: .04em; text-transform: none; color: var(--ink); filter: none; transform: rotate(-3deg);
+  padding: 5px 9px 4px; background: var(--tape); background-image: var(--grain); background-blend-mode: multiply; }
+.addrow .ico { min-width: 0; width: 56px; flex: 1 0 56px; padding: 6px 2px 5px; }
+.addrow .il { white-space: normal; text-align: center; line-height: 1.05; max-width: 52px; }
+.addrow .il { overflow-wrap: normal; word-break: keep-all; font-size: 9px; max-width: 56px; }

@@ -1,4 +1,4 @@
-export const VERSION = "82"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "83"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -1128,6 +1128,7 @@ export async function mount(root, state) {
   // ---------- decorate toolbar ----------
   let decoTab = null, decoKind = null;
   const tabMemory = {}; // the tab you last opened, per kind of piece
+  let addSub = null; // which extra strip is open above the + row: paper scraps or misc. items
   function renderDecoBar() {
     const bar = root.querySelector(".decobar"); if (!bar) return;
     const it = col?.items.find(i => i.id === selectedId);
@@ -1139,9 +1140,9 @@ export async function mount(root, state) {
     const mi = (k, name) => b(`data-scrap="${k}" class="ico misc" aria-label="${name}"`, `<span class="mi">${MISC_SVG[k]}</span><span class="il" aria-hidden="true">${name}</span>`);
     const grp = (title, inner) => `<span class="ogroup"><span class="ogtitle">${title}</span><span class="ogrow">${inner}</span></span>`;
     const opt = {
-      add: () => grp("Add", `${ib('data-deco="text"', "text", "Text")}${ib('data-deco="photo"', "photo", "Photo")}${ib('data-deco="paste"', "paste", "Paste")}${ib('data-deco="commons"', "commons", "Wikimedia")}`)
-        + grp("Paper scraps", SCRAPS.map(([k, n]) => ib(`data-scrap="${k}"`, k, n)).join(""))
-        + grp("Misc. items", MISC.map(([k, n]) => mi(k, n)).join("")),
+      add: () => (addSub ? `<span class="substrip">${addSub === "scraps" ? SCRAPS.map(([k, n]) => ib(`data-scrap="${k}"`, k, n)).join("") : MISC.map(([k, n]) => mi(k, n)).join("")}</span>` : "")
+        + `<span class="addrow">${ib('data-deco="text"', "text", "Text")}${ib('data-deco="photo"', "photo", "Photo")}${ib('data-deco="paste"', "paste", "Paste")}${ib('data-deco="commons"', "commons", "Wikimedia")}`
+        + ib('data-deco="sub-scraps"', "scraps", "Paper scraps", addSub === "scraps") + b(`data-deco="sub-misc" class="ico misc" aria-label="Misc. items" aria-pressed="${addSub === "misc"}"`, `<span class="mi">${MISC_SVG.pin}</span><span class="il" aria-hidden="true">Misc. items</span>`) + `</span>`,
       page: () => `${PAPERS.map(([f, n]) => b(`data-paper="${f}" class="swl" aria-label="${n}"`, `<span class="paper-btn pb-${f}"></span><span class="il" aria-hidden="true">${n}</span>`, curPaper() === f)).join("")}<span class="group-sep"></span>
         ${ib('data-deco="tidy"', "tidy", "Tidy up")}`,
       style: () => `<span class="group">${[["hand", "Hand"], ["type", "Type"], ["press", "Press"], ["cut", "Cutout"]].map(([f, n]) => b(`data-tx="font" data-v="${f}" class="ico fa" aria-label="${n}"`, `<span class="f-${f} aa">Aa</span><span class="il" aria-hidden="true">${n}</span>`, (it.font || "hand") === f)).join("")}</span>
@@ -1202,6 +1203,7 @@ export async function mount(root, state) {
       await cleanAssets(col.items);
       state.decorating = false; state.decoSnap = null; selectedId = null; undoStack = []; redoStack = []; render();
     }
+    else if (a === "sub-scraps" || a === "sub-misc") { const w = a.slice(4); addSub = addSub === w ? null : w; renderDecoBar(); }
     else if (a === "text" || a === "tape") addItem(a);
     else if (a === "photo") { stickerInput.value = ""; stickerInput.click(); }
     else if (a === "paste") pasteFromClipboard();
@@ -1432,7 +1434,7 @@ export async function mount(root, state) {
         <p class="summary">${photoTotal ? `${photoTotal} photo${photoTotal > 1 ? "s" : ""} over ${dates.length} day${dates.length > 1 ? "s" : ""}` : "Nothing here yet."}</p>
         ${today}
         <section class="month">
-          <h2 class="month-title">${MONTHS[cm - 1]} ${cy}<span class="count">so far</span></h2>
+          <h2 class="month-title">${MONTHS[cm - 1]} ${cy}</h2>
           ${thisMonth.length ? `<div class="piles">${thisMonth.map(k => pileHTML(k, sum[k], tKey)).join("")}</div>` : `<p class="month-empty typed">Earlier days this month will show here.</p>`}
           <p class="month-note typed">At the end of the month these become an album.</p>
         </section>
