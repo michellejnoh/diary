@@ -242,6 +242,10 @@ export async function renderDay(opt) {
     if (g.it.kind === "photo" && photos[g.it.ref]) imgs[g.it.id] = await blobImg(photos[g.it.ref].blob).catch(() => null);
     if (g.it.kind === "image" && assets[g.it.ref]) imgs[g.it.id] = await blobImg(assets[g.it.ref].blob).catch(() => null);
   }));
+  for (const g of geo) if (g.it.kind === "scrap" && opt.misc?.[g.it.type]) { // drawn odds and ends (clips, pins...)
+    const svg = opt.misc[g.it.type].replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+    imgs[g.it.id] = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)).catch(() => null);
+  }
   const cutImgs = {};
   for (const g of geo) if (g.it.kind === "text" && g.it.font === "cut")
     for (const ch of g.it.text.toLowerCase()) if (ch >= "a" && ch <= "z" && !cutImgs[ch]) cutImgs[ch] = await loadImg(`cutout/${ch}.webp`).catch(() => null);
@@ -260,6 +264,7 @@ export async function renderDay(opt) {
       shadow(ctx, s, .6); ctx.shadowOffsetX = 0; ctx.drawImage(imgs[it.id], 0, 0, w, h);
     }
     else if (it.kind === "tape") { ctx.fillStyle = TAPE; ctx.fillRect(0, 0, w, h); }
+    else if (it.kind === "scrap" && imgs[it.id]) { ctx.save(); ctx.shadowColor = "rgba(30,30,25,.3)"; ctx.shadowBlur = 2 * s; ctx.shadowOffsetY = 1.5 * s; ctx.drawImage(imgs[it.id], 0, 0, w, h); ctx.restore(); }
     else if (it.kind === "scrap") drawScrap(ctx, it, w, h, s);
     else if (it.kind === "text") drawText(ctx, g, el, s, cutImgs, colors);
     ctx.restore();

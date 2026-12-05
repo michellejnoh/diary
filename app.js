@@ -1,4 +1,4 @@
-export const VERSION = "81"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "82"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -184,6 +184,7 @@ const ICONS = (() => {
     paste: svg(`<rect x="5" y="5" width="14" height="16" rx="1"/><path d="M9 5V3h6v2M9 11h6M9 15h4"/>`),
     commons: svg(`<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>`),
     tidy: svg(`<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>`),
+    cutbg: svg(`<circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="17.5" r="2.8"/><path d="M8.5 15.5 17 4M15.5 15.5 7 4"/>`),
     outline: svg(`<path d="M12 4c4 0 7 3 7 7 0 5-4 9-7 9s-7-4-7-9c0-4 3-7 7-7z" stroke-dasharray="2 2.2"/>`),
     ticket: svg(`<path d="M3 8h18v2.5a1.5 1.5 0 0 0 0 3V16H3v-2.5a1.5 1.5 0 0 0 0-3z"/><path d="M15 8v8" stroke-dasharray="1.5 2"/>`),
     receipt: svg(`<path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6M9 11h6M9 14h4"/>`),
@@ -225,8 +226,18 @@ const cutChar = (ch, i) => {
   return `<span class="cut cut-scrap" style="--r:${r}deg;--y:${y}em">${esc(ch)}</span>`;
 };
 // paper scraps for Decorate: [type, label]
-const SCRAPS = [["ticket", "Ticket"], ["receipt", "Receipt"], ["note", "Note"], ["label", "Label"], ["clip", "Clip"]];
-const SCRAP_SIZE = { ticket: .36, receipt: .24, stamp: .17, note: .32, label: .3, clip: .07 };
+const SCRAPS = [["ticket", "Ticket"], ["receipt", "Receipt"], ["note", "Note"]];
+// odds and ends from a desk drawer: drawn, no writing on them
+const MISC_SVG = {
+  clip: `<svg viewBox="0 0 20 60" aria-hidden="true" fill="none" stroke="#8E918A" stroke-width="2.2" stroke-linecap="round"><path d="M14 18v26a5 5 0 0 1-10 0V10a6.5 6.5 0 0 1 13 0v34"/><path d="M7.5 16v26a2.5 2.5 0 0 0 5 0V18" opacity=".9"/></svg>`,
+  pin: `<svg viewBox="0 0 40 44" aria-hidden="true"><ellipse cx="24" cy="38" rx="9" ry="3" fill="rgba(30,25,15,.22)"/><path d="M20 22 L25 37" stroke="#9A9C96" stroke-width="1.6" stroke-linecap="round"/><circle cx="19" cy="17" r="12" fill="#B8352B"/><circle cx="19" cy="17" r="12" fill="url(#pinG)"/><ellipse cx="15" cy="12" rx="4" ry="2.6" fill="#fff" opacity=".45" transform="rotate(-30 15 12)"/><defs><radialGradient id="pinG" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></radialGradient></defs></svg>`,
+  binder: `<svg viewBox="0 0 50 54" aria-hidden="true"><path d="M14 22 L8 4 M36 22 L42 4" stroke="#A9ABA5" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M8 4 H42" stroke="#A9ABA5" stroke-width="2.4" stroke-linecap="round"/><path d="M6 22 H44 L41 50 H9 Z" fill="#232321"/><path d="M6 22 H44 L43.3 28 H6.7 Z" fill="#3A3A37"/><path d="M10 46 H40" stroke="#4A4A46" stroke-width="1"/></svg>`,
+  staple: `<svg viewBox="0 0 44 16" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M4 12 V5 H40 V12" stroke="#A4A6A0" stroke-width="2.6"/><path d="M5 5.5 H39" stroke="#DADCD6" stroke-width=".8"/></svg>`,
+  safety: `<svg viewBox="0 0 90 26" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M14 18 H76 a6 6 0 0 0 0-12 H22" stroke="#A4A6A0" stroke-width="2.2"/><circle cx="12" cy="18" r="4" stroke="#A4A6A0" stroke-width="2"/><path d="M15 15 L22 6" stroke="#A4A6A0" stroke-width="2.2"/><rect x="66" y="3" width="17" height="18" rx="3" fill="#C8CAC4" stroke="#9A9C96"/></svg>`,
+  button: `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#C9A24B"/><circle cx="20" cy="20" r="13" fill="none" stroke="#9C7A2E" stroke-width="1.4"/><g fill="#6E5420"><circle cx="16" cy="16" r="2.2"/><circle cx="24" cy="16" r="2.2"/><circle cx="16" cy="24" r="2.2"/><circle cx="24" cy="24" r="2.2"/></g><path d="M16 16 L24 24 M24 16 L16 24" stroke="#F1ECDD" stroke-width="1.4"/><ellipse cx="13" cy="11" rx="5" ry="2.5" fill="#fff" opacity=".25" transform="rotate(-35 13 11)"/></svg>`,
+};
+const MISC = [["clip", "Paper clip"], ["pin", "Push pin"], ["binder", "Binder clip"], ["staple", "Staple"], ["safety", "Safety pin"], ["button", "Button"]];
+const SCRAP_SIZE = { ticket: .36, receipt: .24, stamp: .17, note: .32, label: .3, clip: .07, pin: .08, binder: .12, staple: .09, safety: .22, button: .08 };
 const SCRAP_HINT = { ticket: "ADMIT ONE", receipt: "write here", stamp: "", note: "write here", label: "label" };
 const CLIP_SVG = `<svg viewBox="0 0 20 60" aria-hidden="true" fill="none" stroke="#8E918A" stroke-width="2.2" stroke-linecap="round"><path d="M14 18v26a5 5 0 0 1-10 0V10a6.5 6.5 0 0 1 13 0v34"/><path d="M7.5 16v26a2.5 2.5 0 0 0 5 0V18" opacity=".9"/></svg>`;
 // papers for the day: [key, label]; dark ones get light writing
@@ -438,6 +449,8 @@ export async function mount(root, state) {
     const h = location.hash;
     if (h === "#/archive") return { page: "archive" };
     if (h === "#/me") return { page: "me" };
+    const mm = h.match(/^#\/month\/(\d{4}-\d{2})$/);
+    if (mm) return { page: "month", month: mm[1] };
     const m = h.match(/^#\/day\/(\d{4}-\d{2}-\d{2})$/);
     if (m && m[1] < todayKey()) return { page: "day", date: m[1] };
     return { page: "day", date: todayKey() };
@@ -465,7 +478,7 @@ export async function mount(root, state) {
     root.style.minHeight = oldH + "px"; // hold the page height so nothing jumps while swapping
     const flip = state.navDir;
     const r = route();
-    if (r.page === "archive") await renderArchive(); else if (r.page === "me") await renderMe(); else await renderDay(r.date);
+    if (r.page === "archive") await renderArchive(); else if (r.page === "me") await renderMe(); else if (r.page === "month") await renderMonth(r.month); else await renderDay(r.date);
     watchBars();
     if (state.viewer && r.page === "day") openViewer(state.viewer, false);
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -524,7 +537,7 @@ export async function mount(root, state) {
       <div class="wrap${editing ? " decorating" : ""}">
         <header class="top"><div class="barin topstack">
           <a class="wordmark bigmark" href="#/">Diary</a>${meButton()}
-          <div class="daterow"><h1 class="page-title day-title big-date datestamp">${title}</h1></div>
+          <div class="daterow"><h1 class="page-title day-title big-date datestamp">${title}</h1>${editing ? "" : `<button class="savebtn" data-saveimg aria-label="Save this page as an image">${BAR_ICON.save}<span class="bl">Save</span></button>`}</div>
         </div></header>
         ${editing ? `<div class="dayhead"><div class="daysub"><span class="hint typed">Drag to move. Corner handle turns and resizes.</span></div></div>` : ""}
         <div class="${paperClass(paper)}" id="pagewrap">
@@ -541,7 +554,6 @@ export async function mount(root, state) {
         <div class="barin">
           <a class="daynav" href="${hrefOf(prevK)}" data-nav="prev" aria-label="Previous day">‹</a>
           <button class="barbtn" data-decorate>${BAR_ICON.decorate}<span class="bl">Decorate</span></button>
-          <button class="barbtn" data-saveimg>${BAR_ICON.save}<span class="bl">Save image</span></button>
           <a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a>
           ${isToday ? `<span class="daynav off" aria-hidden="true">›</span>` : `<a class="daynav" href="${hrefOf(nextK)}" data-nav="next" aria-label="Next day">›</a>`}
         </div>
@@ -549,10 +561,65 @@ export async function mount(root, state) {
       ${editing ? `<div class="decobar" role="toolbar" aria-label="Decorate"></div>` : ""}`;
 
     mountBoard(k, day, photos, preAssets);
+    if (!editing) mountSweet(k);
     root.querySelectorAll("textarea").forEach(grow);
     if (!flipping) window.scrollTo(0, state.scroll?.[location.hash] || 0);
   }
   const grow = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
+
+  // ---------- a sweet on the note: a new one each day at 5 in the morning ----------
+  const sweetDay = () => keyOf(new Date(Date.now() - 5 * 3600e3)); // the day starts at 05:00
+  const sweetRec = k => { try { return JSON.parse(localStorage.getItem("diary.sweet." + k) || "null"); } catch { return null; } };
+  const saveSweet = (k, r) => { try { localStorage.setItem("diary.sweet." + k, JSON.stringify(r)); } catch {} };
+  let sweetsMod = null;
+  const sweets = async () => (sweetsMod ||= await import(`./sweets.js?v=${VERSION}`));
+  async function mountSweet(k) {
+    let rec = sweetRec(k);
+    if (!rec && k === todayKey() && sweetDay() === k) { // today's sweet, picked at random for this date
+      const n = (await sweets()).SWEETS.length;
+      const h = [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 17);
+      rec = { i: (h ^ (h >>> 7)) % n, opened: false, fresh: true };
+      saveSweet(k, rec);
+    }
+    if (!rec) return;
+    const { sweetSVG, wrapperSVG } = await sweets();
+    const slip = root.querySelector(".slip"); if (!slip || slip.querySelector(".sweet")) return;
+    const el = document.createElement("div");
+    el.className = `sweetspot shape-${(await sweets()).SWEETS[rec.i].shape}${rec.opened ? " is-open" : ""}`;
+    el.innerHTML = rec.opened
+      ? `<div class="sweet opened" aria-hidden="true">${wrapperSVG(rec.i)}</div>${fortuneHTML(rec.fortune)}`
+      : `<button class="sweet wrapped${rec.fresh ? " drop" : ""}" data-sweet="${k}" aria-label="Open today’s sweet">${sweetSVG(rec.i)}</button>`;
+    slip.append(el);
+    if (rec.fresh) { delete rec.fresh; saveSweet(k, rec); }
+  }
+  const fortuneHTML = (f, unfold) => `<p class="fortune${unfold ? " unfold" : ""}"><span>${esc(f || "")}</span></p>`;
+  async function fetchFortune() {
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch("https://api.adviceslip.com/advice", { cache: "no-store", signal: ctl.signal });
+      clearTimeout(tm);
+      const j = JSON.parse(await r.text());
+      if (j?.slip?.advice) return j.slip.advice;
+    } catch {}
+    const { FORTUNES } = await sweets();
+    return FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+  }
+  async function openSweet(btn) {
+    const k = btn.dataset.sweet, rec = sweetRec(k); if (!rec || rec.opened || btn.dataset.busy) return;
+    btn.dataset.busy = "1";
+    btn.classList.remove("drop"); btn.classList.add("opening");
+    const [fortune] = await Promise.all([fetchFortune(), new Promise(r => setTimeout(r, 700))]);
+    rec.opened = true; rec.fortune = fortune; saveSweet(k, rec);
+    const { wrapperSVG } = await sweets();
+    const spot = btn.closest(".sweetspot"); if (!spot) return;
+    spot.classList.add("is-open");
+    spot.innerHTML = `<div class="sweet opened smoothing" aria-hidden="true">${wrapperSVG(rec.i)}</div>${fortuneHTML(fortune, true)}`;
+  }
+  // if the diary is left open overnight, the sweet still turns up at 5
+  const sweetTimer = setInterval(() => {
+    if (route().page === "day" && route().date === todayKey() && !state.decorating && !root.querySelector(".sweet")) mountSweet(todayKey());
+  }, 60e3);
+  ctl.signal.addEventListener("abort", () => clearInterval(sweetTimer));
 
   // ---------- board ----------
   let col = null, colKey = null, boardEl = null, ro = null, lastW = 0, selectedId = null, drag = null, colTimer = null;
@@ -613,7 +680,9 @@ export async function mount(root, state) {
     return lookNow() === "loose" ? { ...add, w: Math.min(add.w, .42), rot: 0 } : add; // where the add tile goes
   }
 
-  const pos = i => `left:calc(var(--bw) * ${i.x});top:calc(var(--bw) * ${i.y});width:calc(var(--bw) * ${i.w});transform:rotate(${i.rot || 0}deg);z-index:${i.z || 1}`;
+  // text boxes are as wide as their words (up to most of the page); everything else has a set width
+  const widthOf = i => i.kind === "text" ? "width:max-content;max-width:calc(var(--bw) * .92)" : `width:calc(var(--bw) * ${i.w})`;
+  const pos = i => `left:calc(var(--bw) * ${i.x});top:calc(var(--bw) * ${i.y});${widthOf(i)};transform:rotate(${i.rot || 0}deg);z-index:${i.z || 1}`;
   function textStyle(i) {
     const st = [`color:${i.color || COLORS[0]}`];
     if (i.bold) st.push("font-weight:700");
@@ -635,7 +704,7 @@ export async function mount(root, state) {
       const cls = ["ctext", `f-${i.font || "hand"}`, i.hl ? "hl" : "", i.tape ? "taped" : ""].join(" ");
       inner = `<div class="ctextbox" style="font-size:calc(var(--bw) * ${i.fs})"><span class="${cls}" style="${textStyle(i)}" spellcheck="false">${i.font === "cut" ? cutHTML(i.text) : esc(i.text)}</span></div>`;
     } else if (i.kind === "scrap") {
-      inner = i.type === "clip" ? `<span class="scrap sc-clip">${CLIP_SVG}</span>`
+      inner = MISC_SVG[i.type] ? `<span class="scrap sc-misc sc-${i.type}">${MISC_SVG[i.type]}</span>`
         : `<div class="scrap sc-${i.type}"><span class="sctext" spellcheck="false" data-hint="${esc(SCRAP_HINT[i.type] || "")}">${esc(i.text || "")}</span></div>`;
     } else if (i.kind === "tape") {
       inner = `<span class="ctape"></span>`;
@@ -761,7 +830,8 @@ export async function mount(root, state) {
   }
   function applyPos(el, i) {
     el.style.left = `calc(var(--bw) * ${i.x})`; el.style.top = `calc(var(--bw) * ${i.y})`;
-    el.style.width = `calc(var(--bw) * ${i.w})`; el.style.transform = `rotate(${i.rot}deg)`; el.style.zIndex = i.z;
+    if (i.kind === "text") { el.style.width = "max-content"; el.style.maxWidth = "calc(var(--bw) * .92)"; } else el.style.width = `calc(var(--bw) * ${i.w})`;
+    el.style.transform = `rotate(${i.rot}deg)`; el.style.zIndex = i.z;
     const t = el.querySelector(".ctextbox"); if (t && i.fs) t.style.fontSize = `calc(var(--bw) * ${i.fs})`;
   }
   const itemEl = id => boardEl?.querySelector(`.ci[data-id="${id}"]`);
@@ -817,7 +887,7 @@ export async function mount(root, state) {
     col.items.push(it);
     boardEl.insertAdjacentHTML("beforeend", itemHTML(it));
     select(it.id); fitBoard(); saveCollage();
-    if (type !== "clip") startTextEdit(itemEl(it.id), it);
+    if (!MISC_SVG[type]) startTextEdit(itemEl(it.id), it);
   }
   function addItem(kind) {
     checkpoint();
@@ -855,6 +925,74 @@ export async function mount(root, state) {
       select(it.id); fitBoard(); saveCollage();
     } catch { alert("That image couldn’t be added. Try another one."); }
     finally { URL.revokeObjectURL(src); }
+  }
+  // Cut out: takes away a plain background (a wall, a sheet of paper, a white product shot).
+  // It only works when the edges of the picture are mostly one colour; busy backgrounds are left alone.
+  async function cutBackground(it, btn) {
+    const a = assets[it.ref]; if (!a) return;
+    const lab = btn?.querySelector(".il"); if (lab) lab.textContent = "Cutting…";
+    try {
+      const out = await removePlainBackground(a.blob);
+      if (out.error) { alert(out.error); return; }
+      checkpoint();
+      const id = newId();
+      (state.decoAssets ||= []).push(id, it.ref); // the old one is cleared away once it's no longer used
+      const na = { id, blob: out.blob, source: a.source, added: Date.now() };
+      await store.putAsset(na); assets[id] = na;
+      it.w = clamp(it.w * out.wScale, .06, 1.1); it.ref = id; it.outline = true;
+      redrawItem(it); select(it.id); fitBoard(); saveCollage();
+    } catch { alert("The background couldn’t be removed from this one."); }
+    finally { if (lab?.isConnected) lab.textContent = "Cut out"; }
+  }
+  async function removePlainBackground(blob) {
+    const src = URL.createObjectURL(blob);
+    let img; try { img = await loadImage(src); } finally { URL.revokeObjectURL(src); }
+    const sc = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.max(2, Math.round(img.naturalWidth * sc)), H = Math.max(2, Math.round(img.naturalHeight * sc));
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
+    const im = g.getImageData(0, 0, W, H), d = im.data, N = W * H;
+    // the edge pixels: is most of the edge one colour?
+    const edge = [];
+    for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x);
+    for (let y = 1; y < H - 1; y++) edge.push(y * W, y * W + W - 1);
+    if (edge.filter(p => d[p * 4 + 3] < 20).length > edge.length * .5) return { error: "This one already has a see-through background." };
+    const bins = new Map();
+    for (const p of edge) { const k = (d[p * 4] >> 4) << 8 | (d[p * 4 + 1] >> 4) << 4 | (d[p * 4 + 2] >> 4); bins.set(k, (bins.get(k) || 0) + 1); }
+    const topK = [...bins.entries()].sort((x, y) => y[1] - x[1])[0][0];
+    let br = 0, bg = 0, bb = 0, n = 0;
+    for (const p of edge) { const k = (d[p * 4] >> 4) << 8 | (d[p * 4 + 1] >> 4) << 4 | (d[p * 4 + 2] >> 4); if (k === topK) { br += d[p * 4]; bg += d[p * 4 + 1]; bb += d[p * 4 + 2]; n++; } }
+    br /= n; bg /= n; bb /= n;
+    const dist = p => Math.hypot(d[p * 4] - br, d[p * 4 + 1] - bg, d[p * 4 + 2] - bb);
+    const T = 52;
+    if (edge.filter(p => dist(p) < T).length < edge.length * .55) return { error: "The background is too busy to cut out. It works best on plain backgrounds, like a wall, a table or white paper." };
+    // flood in from the edges through anything close to the background colour
+    const bgMask = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+    for (const p of edge) if (!bgMask[p] && dist(p) < T) { bgMask[p] = 1; q[qt++] = p; }
+    while (qh < qt) {
+      const p = q[qh++], x = p % W;
+      for (const np of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) {
+        if (np < 0 || np >= N || bgMask[np]) continue;
+        if (dist(np) < T) { bgMask[np] = 1; q[qt++] = np; }
+      }
+    }
+    const removed = qt / N;
+    if (removed < .03 || removed > .96) return { error: "Couldn’t tell the subject apart from the background in this one." };
+    // soft edge: pixels next to the cut get a little see-through, by how close they are to the background
+    let minX = W, minY = H, maxX = -1, maxY = -1;
+    for (let p = 0; p < N; p++) {
+      if (bgMask[p]) { d[p * 4 + 3] = 0; continue; }
+      const x = p % W, y = (p / W) | 0;
+      const near = (x > 0 && bgMask[p - 1]) || (x < W - 1 && bgMask[p + 1]) || (y > 0 && bgMask[p - W]) || (y < H - 1 && bgMask[p + W]);
+      if (near) d[p * 4 + 3] = Math.round(d[p * 4 + 3] * Math.min(1, Math.max(.25, (dist(p) - T * .6) / (T * .8))));
+      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    g.putImageData(im, 0, 0);
+    const cw = maxX - minX + 1, ch = maxY - minY + 1;
+    const o = document.createElement("canvas"); o.width = cw; o.height = ch;
+    o.getContext("2d").drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+    const out = await new Promise(r => o.toBlob(r, "image/png"));
+    return { blob: out, wScale: cw / W };
   }
   // paste a copied image as a regular photo of the day
   async function pastePhoto() {
@@ -909,6 +1047,9 @@ export async function mount(root, state) {
     const r = document.createRange(); r.selectNodeContents(t); r.collapse(false);
     const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     t.oninput = () => { it.text = t.innerText.replace(/\n$/, ""); fitBoard(); saveCollage(); };
+    t.onkeydown = e => { // Enter starts a new line inside the box
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); document.execCommand("insertText", false, "\n"); }
+    };
     t.onblur = () => {
       t.contentEditable = "false";
       if (it.kind === "text" && !it.text.trim() && col.items.includes(it)) return removeItem(it.id);
@@ -980,7 +1121,7 @@ export async function mount(root, state) {
     if (held) { const f = held.fake; clearTimeout(held.timer); held = null; startDown(f); } // a quick tap still picks
     if (!drag) return;
     const d = drag; drag = null;
-    if (d.mode === "m" && !d.moved && d.wasSel && (d.it.kind === "text" || (d.it.kind === "scrap" && d.it.type !== "clip"))) editOnClick = d; // opened by the click that follows
+    if (d.mode === "m" && !d.moved && d.wasSel && (d.it.kind === "text" || (d.it.kind === "scrap" && !MISC_SVG[d.it.type]))) editOnClick = d; // opened by the click that follows
     fitBoard(); saveCollage();
   }
 
@@ -991,23 +1132,27 @@ export async function mount(root, state) {
     const bar = root.querySelector(".decobar"); if (!bar) return;
     const it = col?.items.find(i => i.id === selectedId);
     const kind = it?.kind || "none";
-    const tabsFor = { none: [["add", "Add"], ["scraps", "Scraps"], ["page", "Page"]], text: [["style", "Style"], ["color", "Color"], ["marker", "Marker"]], photo: [["frame", "Frame"], ["look", "Look"]], image: [], tape: [], scrap: [] }[kind];
+    const tabsFor = { none: [["add", "Add"], ["page", "Page"]], text: [["style", "Style"], ["color", "Color"], ["marker", "Marker"]], photo: [["frame", "Frame"], ["look", "Look"]], image: [], tape: [], scrap: [] }[kind];
     if (kind !== decoKind) { decoKind = kind; decoTab = kind in tabMemory ? tabMemory[kind] : (tabsFor[0]?.[0] || null); }
     const b = (attrs, label, pressed) => `<button ${attrs}${pressed != null ? ` aria-pressed="${!!pressed}"` : ""}>${label}</button>`;
-    const ib = (attrs, icon, name, pressed) => b(`${attrs} class="ico" aria-label="${name}" title="${name}"`, ICONS[icon], pressed); // icon-only option
+    const ib = (attrs, icon, name, pressed) => b(`${attrs} class="ico" aria-label="${name}"`, `${ICONS[icon]}<span class="il" aria-hidden="true">${name}</span>`, pressed); // icon with its name under it
+    const mi = (k, name) => b(`data-scrap="${k}" class="ico misc" aria-label="${name}"`, `<span class="mi">${MISC_SVG[k]}</span><span class="il" aria-hidden="true">${name}</span>`);
+    const grp = (title, inner) => `<span class="ogroup"><span class="ogtitle">${title}</span><span class="ogrow">${inner}</span></span>`;
     const opt = {
-      scraps: () => SCRAPS.map(([k, n]) => ib(`data-scrap="${k}"`, k, n)).join(""),
-      add: () => `${ib('data-deco="text"', "text", "Text")}${ib('data-deco="photo"', "photo", "Photo")}${ib('data-deco="paste"', "paste", "Paste")}${ib('data-deco="commons"', "commons", "Wikimedia")}`,
-      page: () => `${PAPERS.map(([f, n]) => b(`data-paper="${f}" class="paper-btn pb-${f}" aria-label="${n}" title="${n}"`, "", curPaper() === f)).join("")}<span class="group-sep"></span>
+      add: () => grp("Add", `${ib('data-deco="text"', "text", "Text")}${ib('data-deco="photo"', "photo", "Photo")}${ib('data-deco="paste"', "paste", "Paste")}${ib('data-deco="commons"', "commons", "Wikimedia")}`)
+        + grp("Paper scraps", SCRAPS.map(([k, n]) => ib(`data-scrap="${k}"`, k, n)).join(""))
+        + grp("Misc. items", MISC.map(([k, n]) => mi(k, n)).join("")),
+      page: () => `${PAPERS.map(([f, n]) => b(`data-paper="${f}" class="swl" aria-label="${n}"`, `<span class="paper-btn pb-${f}"></span><span class="il" aria-hidden="true">${n}</span>`, curPaper() === f)).join("")}<span class="group-sep"></span>
         ${ib('data-deco="tidy"', "tidy", "Tidy up")}`,
-      style: () => `<span class="group">${[["hand", "Hand"], ["type", "Type"], ["press", "Press"], ["cut", "Cutout"]].map(([f, n]) => b(`data-tx="font" data-v="${f}" class="f-${f} fa" aria-label="${n}" title="${n}"`, "Aa", (it.font || "hand") === f)).join("")}</span>
-        ${b('data-tx="tape" aria-label="Tape behind text"', `<span class="tape-swatch"></span>`, it.tape)}`,
+      style: () => `<span class="group">${[["hand", "Hand"], ["type", "Type"], ["press", "Press"], ["cut", "Cutout"]].map(([f, n]) => b(`data-tx="font" data-v="${f}" class="ico fa" aria-label="${n}"`, `<span class="f-${f} aa">Aa</span><span class="il" aria-hidden="true">${n}</span>`, (it.font || "hand") === f)).join("")}</span>
+        <span class="group">${b('data-tx="size" data-v="-1" class="ico" aria-label="Smaller text"', `<span class="aa sz">A<small>−</small></span><span class="il" aria-hidden="true">Smaller</span>`)}${b('data-tx="size" data-v="1" class="ico" aria-label="Bigger text"', `<span class="aa sz">A<small>+</small></span><span class="il" aria-hidden="true">Bigger</span>`)}</span>
+        ${b('data-tx="tape" class="ico" aria-label="Tape behind text"', `<span class="tape-swatch"></span><span class="il" aria-hidden="true">Tape</span>`, it.tape)}`,
       color: () => COLORS.map(c => b(`data-tx="color" data-v="${c}" class="dot" style="--c:${c}" aria-label="Color ${c}"`, "", (it.color || COLORS[0]) === c)).join(""),
       marker: () => b('data-tx="hl" data-v="" class="hl-none" aria-label="No highlighter"', "", !it.hl) + HILITES.map(c => b(`data-tx="hl" data-v="${c}" class="hl-dot" style="--c:${c}" aria-label="Highlighter ${c}"`, "", it.hl === c)).join(""),
       frame: () => [["print", "Print"], ["instant", "Instant"], ["film", "Film"], ["torn", "Torn"]].map(([f, n]) => ib(`data-ph="frame" data-v="${f}"`, f, n, (it.frame || "print") === f)).join(""),
       look: () => [["none", "Plain"], ["grain", "Grain"], ["warm", "Warm"], ["bw", "B&amp;W"]].map(([f, n]) => ib(`data-ph="look" data-v="${f}"`, f, n, (it.look || "none") === f)).join(""),
     };
-    const actions = (it ? (it.kind === "image" ? ib('data-deco="outline"', "outline", "Outline", it.outline) : "") + `<span class="group" aria-label="Order">${[["front", "Front", LAYER_ICONS.front], ["up", "Forward", LAYER_ICONS.up], ["down", "Backward", LAYER_ICONS.down], ["back", "Back", LAYER_ICONS.back]].map(([k, n, ic]) => b(`data-layer="${k}" class="layer" aria-label="${n}" title="${n}"`, ic)).join("")}</span>` : "");
+    const actions = (it ? (it.kind === "image" ? ib('data-deco="cutbg"', "cutbg", "Cut out") + ib('data-deco="outline"', "outline", "Outline", it.outline) : "") + `<span class="group" aria-label="Order">${[["front", "Front", LAYER_ICONS.front], ["up", "Forward", LAYER_ICONS.up], ["down", "Backward", LAYER_ICONS.down], ["back", "Back", LAYER_ICONS.back]].map(([k, n, ic]) => b(`data-layer="${k}" class="layer ico" aria-label="${n}"`, `${ic}<span class="il" aria-hidden="true">${n}</span>`)).join("")}</span>` : "");
     const panel = (decoTab ? opt[decoTab]() : "") + (actions ? `<span class="group-sep"></span>${actions}` : "");
     // keep the option row where it was scrolled, as long as the same menu stays open
     const keyNow = `${kind}:${decoTab}`;
@@ -1016,10 +1161,10 @@ export async function mount(root, state) {
     bar.innerHTML = `
       ${panel ? `<div class="decopanel"><div class="decoscroll">${panel}</div></div>` : ""}
       <div class="decorow">
-        <div class="decotabs" role="tablist">${tabsFor.map(([k, n]) => `<button role="tab" class="dtab" data-dtab="${k}" aria-selected="${decoTab === k}" aria-label="${n}" title="${n}">${ICONS[k]}</button>`).join("") || `<span class="typed dt-note">${it?.kind === "image" ? "Photo sticker" : it?.kind === "tape" ? "Tape" : ""}</span>`}</div>
+        <div class="decotabs" role="tablist">${tabsFor.map(([k, n]) => `<button role="tab" class="dtab" data-dtab="${k}" aria-selected="${decoTab === k}" aria-label="${n}">${ICONS[k]}<span class="il" aria-hidden="true">${n}</span></button>`).join("") || `<span class="typed dt-note">${it?.kind === "image" ? "Photo sticker" : it?.kind === "tape" ? "Tape" : ""}</span>`}</div>
         <div class="deco-end">
-          ${b(`data-deco="undo" class="icon" aria-label="Undo" title="Undo"${undoStack.length ? "" : " disabled"}`, UNDO_ICON)}
-          ${b(`data-deco="redo" class="icon" aria-label="Redo" title="Redo"${redoStack.length ? "" : " disabled"}`, REDO_ICON)}
+          ${b(`data-deco="undo" class="icon ico" aria-label="Undo"${undoStack.length ? "" : " disabled"}`, `${UNDO_ICON}<span class="il" aria-hidden="true">Undo</span>`)}
+          ${b(`data-deco="redo" class="icon ico" aria-label="Redo"${redoStack.length ? "" : " disabled"}`, `${REDO_ICON}<span class="il" aria-hidden="true">Redo</span>`)}
           ${b('class="cancel" data-deco="cancel"', "Cancel")}
           ${b('class="done" data-deco="done"', "Done")}
         </div>
@@ -1066,6 +1211,7 @@ export async function mount(root, state) {
       col.items.forEach(i => { if (i.kind === "photo") i.auto = true; });
       drawBoard(); saveCollage();
     }
+    else if (a === "cutbg" && it?.kind === "image") cutBackground(it, t);
     else if (a === "outline" && it) { checkpoint(); it.outline = !it.outline; redrawItem(it); select(it.id); saveCollage(); }
   }
   function layerAction(how) {
@@ -1117,7 +1263,8 @@ export async function mount(root, state) {
     else if (k === "color") it.color = v;
     else if (k === "hl") it.hl = v || null;
     else if (k === "tape") it.tape = !it.tape;
-    redrawItem(it); select(it.id); saveCollage();
+    else if (k === "size") it.fs = clamp((it.fs || .06) * (v === "1" ? 1.18 : 1 / 1.18), .02, .3);
+    redrawItem(it); select(it.id); fitBoard(); saveCollage();
   }
 
   // ---------- Wikimedia Commons picker ----------
@@ -1180,7 +1327,7 @@ export async function mount(root, state) {
         boardEl, items: col.items, photos: photoMap(), assets, note: root.querySelector("#note")?.value || "",
         titleSoft: isToday ? "Today," : `${WEEKDAYS[d.getDay()]},`,
         titleMain: `${d.getDate()} ${MONTHS[d.getMonth()]}${isToday || d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()}`,
-        colors: COLORS, paper: curPaper(), seed: k,
+        colors: COLORS, paper: curPaper(), seed: k, misc: MISC_SVG,
       });
       const blob = await new Promise(r => cv.toBlob(r, "image/png"));
       const name = `diary-${k}.png`;
@@ -1223,6 +1370,34 @@ export async function mount(root, state) {
   }
 
   // ---------- archive page ----------
+  // ---------- archive: today on top, then a finished album for every month that's over ----------
+  const ALBUM_COLORS = [["oxblood", "#6B2A25"], ["forest", "#2E4636"], ["navy", "#253047"], ["mustard", "#B0832C"], ["charcoal", "#2D2C29"], ["sand", "#C9B691"], ["rose", "#B98C86"]];
+  const ALBUM_MATS = [["linen", "Linen"], ["leather", "Leather"], ["kraft", "Kraft"], ["velvet", "Velvet"]];
+  const albumStyle = ym => { try { return { color: "oxblood", mat: "linen", ...JSON.parse(localStorage.getItem("diary.album." + ym) || "{}") }; } catch { return { color: "oxblood", mat: "linen" }; } };
+  const setAlbumStyle = (ym, st) => { try { localStorage.setItem("diary.album." + ym, JSON.stringify(st)); } catch {} };
+  const pileHTML = (k, s2, tKey) => {
+    const dd = fromKey(k);
+    const stack = s2.thumbs.map((th, i) => `<img src="${url(th.t)}" alt="" style="--r:${[-6, 4, -1][i]}deg;--x:${[0, 8, -6][i]}%;z-index:${3 - i}">`).reverse().join("");
+    return `<a class="pile" href="${k === tKey ? "#/" : `#/day/${k}`}" aria-label="${dd.getDate()} ${MONTHS[dd.getMonth()]}, ${s2.count} photo${s2.count > 1 ? "s" : ""}">
+      <span class="stack">${stack}</span>
+      <span class="pile-date">${dd.getDate()} <span class="soft">${WEEKDAYS[dd.getDay()].slice(0, 3)}</span>${s2.count > 1 ? `<span class="pile-n">${s2.count}</span>` : ""}</span>
+    </a>`;
+  };
+  // a month album lying on the table: no cover, the first page on top, the other pages and the back board showing behind
+  function albumHTML(ym, days, sum) {
+    const [y, m] = ym.split("-").map(Number), st = albumStyle(ym);
+    const col = (ALBUM_COLORS.find(c => c[0] === st.color) || ALBUM_COLORS[0])[1];
+    const thumbs = days.flatMap(k => sum[k].thumbs.slice(0, 1).map(t => url(t.t))).slice(0, 4);
+    const layers = Math.min(7, 2 + Math.round(days.length / 5));
+    const pics = thumbs.map((u2, i) => `<img src="${u2}" alt="" style="--r:${[-5, 4, -2, 6][i]}deg;--x:${[6, 50, 12, 54][i]}%;--y:${[22, 18, 54, 52][i]}%">`).join("");
+    return `<a class="album mat-${st.mat}" href="#/month/${ym}" style="--ab:${col};--layers:${layers}" aria-label="${MONTHS[m - 1]} ${y} album, ${days.length} days">
+      <span class="ab-board"></span>
+      ${Array.from({ length: layers }, (_, i) => `<span class="ab-page" style="--i:${layers - i}"></span>`).join("")}
+      <span class="ab-top">${pics}<span class="ab-title"><span>${MONTHS[m - 1]}</span> ${y}</span></span>
+      <span class="ab-posts"><i></i><i></i><i></i></span>
+    </a>
+    <p class="album-cap">${days.length} day${days.length > 1 ? "s" : ""}</p>`;
+  }
   async function renderArchive() {
     bodyPaper(defPaper());
     const sum = await store.summary();
@@ -1230,27 +1405,22 @@ export async function mount(root, state) {
     const now = new Date(), tKey = todayKey();
     const first = dates.length ? fromKey(dates[0]) : now;
     const photoTotal = dates.reduce((n, k) => n + sum[k].count, 0);
+    const curYM = tKey.slice(0, 7);
 
-    let months = "";
-    // oldest month first, oldest day first
-    for (let y = first.getFullYear(), m = first.getMonth(); y < now.getFullYear() || (y === now.getFullYear() && m <= now.getMonth()); m++) {
-      if (m > 11) { m = 0; y++; continue; }
-      const prefix = `${y}-${pad(m + 1)}-`;
-      const days = dates.filter(k => k.startsWith(prefix));
-      const daysIn = new Date(y, m + 1, 0).getDate();
-      const piles = days.map(k => {
-        const s2 = sum[k], dd = fromKey(k);
-        const stack = s2.thumbs.map((th, i) => `<img src="${url(th.t)}" alt="" style="--r:${[-6, 4, -1][i]}deg;--x:${[0, 8, -6][i]}%;z-index:${3 - i}">`).reverse().join("");
-        return `<a class="pile" href="${k === tKey ? "#/" : `#/day/${k}`}" aria-label="${dd.getDate()} ${MONTHS[m]}, ${s2.count} photo${s2.count > 1 ? "s" : ""}">
-          <span class="stack">${stack}</span>
-          <span class="pile-date">${dd.getDate()} <span class="soft">${WEEKDAYS[dd.getDay()].slice(0, 3)}</span>${s2.count > 1 ? `<span class="pile-n">${s2.count}</span>` : ""}</span>
-        </a>`;
-      }).join("");
-      months += `
-        <section class="month">
-          <h2 class="month-title">${MONTHS[m]} ${y}${days.length ? `<span class="count">${days.length} of ${daysIn} days</span>` : ""}</h2>
-          ${days.length ? `<div class="piles">${piles}</div>` : `<p class="month-empty typed">No photos this month yet.</p>`}
-        </section>`;
+    // today on its own, at the top
+    const today = sum[tKey]
+      ? `<div class="todaybox"><span class="tb-label">Today</span>${pileHTML(tKey, sum[tKey], tKey)}</div>`
+      : `<a class="todaybox empty" href="#/"><span class="tb-label">Today</span><span class="tb-empty">No photos yet today. Tap to add one.</span></a>`;
+
+    // this month so far, as loose piles; every month that's over, as an album
+    const prefix = curYM + "-";
+    const thisMonth = dates.filter(k => k.startsWith(prefix) && k !== tKey);
+    const [cy, cm] = curYM.split("-").map(Number);
+    let albums = "";
+    for (let y = first.getFullYear(), m = first.getMonth(); y < cy || (y === cy && m < cm - 1); m++) {
+      if (m > 11) { m = -1; y++; continue; }
+      const ym = `${y}-${pad(m + 1)}`, days = dates.filter(k => k.startsWith(ym + "-"));
+      if (days.length) albums = `<div class="albumcell">${albumHTML(ym, days, sum)}</div>` + albums; // newest first
     }
 
     root.innerHTML = `
@@ -1260,13 +1430,44 @@ export async function mount(root, state) {
           <div class="daterow"><h1 class="page-title day-title big-date datestamp">ARCHIVE</h1></div>
         </div></header>
         <p class="summary">${photoTotal ? `${photoTotal} photo${photoTotal > 1 ? "s" : ""} over ${dates.length} day${dates.length > 1 ? "s" : ""}` : "Nothing here yet."}</p>
-        <div class="months">${months}</div>
-
+        ${today}
+        <section class="month">
+          <h2 class="month-title">${MONTHS[cm - 1]} ${cy}<span class="count">so far</span></h2>
+          ${thisMonth.length ? `<div class="piles">${thisMonth.map(k => pileHTML(k, sum[k], tKey)).join("")}</div>` : `<p class="month-empty typed">Earlier days this month will show here.</p>`}
+          <p class="month-note typed">At the end of the month these become an album.</p>
+        </section>
+        ${albums ? `<section class="month"><h2 class="month-title">Albums</h2><div class="albums">${albums}</div></section>` : ""}
       </div>
       <nav class="botbar" aria-label="Pages"><div class="barin"><a class="barbtn" href="#/">${BAR_ICON.today}<span class="bl">Today</span></a></div></nav>`;
     window.scrollTo(0, state.scroll?.[location.hash] || 0);
   }
 
+  // inside one month's album: its days, and how the album looks
+  async function renderMonth(ym) {
+    bodyPaper(defPaper());
+    const sum = await store.summary(), tKey = todayKey();
+    const days = Object.keys(sum).filter(k => k.startsWith(ym + "-")).sort();
+    const [y, m] = ym.split("-").map(Number), st = albumStyle(ym);
+    root.innerHTML = `
+      <div class="wrap plainpage">
+        <header class="top"><div class="barin topstack">
+          <a class="wordmark bigmark" href="#/">Diary</a>${meButton()}
+          <div class="daterow"><h1 class="page-title day-title big-date datestamp">${MONTHS[m - 1].slice(0, 3).toUpperCase()} ${y}</h1></div>
+        </div></header>
+        <p class="summary">${days.length} day${days.length === 1 ? "" : "s"} in this album</p>
+        <div class="piles">${days.map(k => pileHTML(k, sum[k], tKey)).join("")}</div>
+        <section class="setting albumstyle">
+          <h2 class="month-title">Album</h2>
+          <div class="as-preview">${days.length ? albumHTML(ym, days, sum) : ""}</div>
+          <p class="typed sub">Colour</p>
+          <div class="paper-row">${ALBUM_COLORS.map(([k, c]) => `<button class="ab-sw" data-abcolor="${k}" data-ym="${ym}" style="--c:${c}" aria-label="${k}" aria-pressed="${st.color === k}"></button>`).join("")}</div>
+          <p class="typed sub">Material</p>
+          <div class="paper-row">${ALBUM_MATS.map(([k, n]) => `<button class="ab-mat mat-${k}" data-abmat="${k}" data-ym="${ym}" style="--ab:${(ALBUM_COLORS.find(c => c[0] === st.color) || ALBUM_COLORS[0])[1]}" aria-pressed="${st.mat === k}"><span class="ab-matsw"></span><span>${n}</span></button>`).join("")}</div>
+        </section>
+      </div>
+      <nav class="botbar" aria-label="Pages"><div class="barin"><a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a><a class="barbtn" href="#/">${BAR_ICON.today}<span class="bl">Today</span></a></div></nav>`;
+    window.scrollTo(0, 0);
+  }
 
   // ---------- account and settings ----------
   // a diary keeper's card, typed in: no account photo
@@ -1471,7 +1672,7 @@ export async function mount(root, state) {
 
   // ---------- events (all removed on unmount) ----------
   on(document, "click", async e => {
-    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper]");
+    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet]");
     if (!t) {
       if (viewerEl && e.target.classList?.contains("stage")) closeViewer();
       if (sheetEl && e.target === sheetEl) closeCommons();
@@ -1515,6 +1716,12 @@ export async function mount(root, state) {
     else if (t.dataset.nav) state.navDir = t.dataset.nav === "prev" ? "right" : "left"; // link does the rest
     else if (has("data-sheet-close")) closeCommons();
     else if (t.dataset.pick) pickCommons(t);
+    else if (t.dataset.sweet) openSweet(t);
+    else if (t.dataset.abcolor || t.dataset.abmat) {
+      const ym = t.dataset.ym, st = albumStyle(ym);
+      if (t.dataset.abcolor) st.color = t.dataset.abcolor; else st.mat = t.dataset.abmat;
+      setAlbumStyle(ym, st); const sy = scrollY; renderMonth(ym).then(() => scrollTo(0, sy));
+    }
     else if (t.dataset.defpaper) {
       try { localStorage.setItem("diary.paper", t.dataset.defpaper); } catch {}
       bodyPaper(t.dataset.defpaper);
@@ -1602,7 +1809,22 @@ export async function mount(root, state) {
   on(libraryInput, "change", () => libraryInput.files.length && addFiles([...libraryInput.files]));
   on(importInput, "change", () => importInput.files[0] && importBackup(importInput.files[0]));
   on(document, "toggle", e => { if (e.target.matches?.(".fonts")) state.fontsOpen = e.target.open; }, { capture: true });
-  on(window, "hashchange", () => { closeViewer(); closeCommons(); state.decorating = false; render(); });
+  // going into an album (archive -> month -> day) zooms in from where you tapped; coming back zooms out
+  const depth = r => r.page === "day" ? 2 : r.page === "month" ? 1 : 0;
+  let lastRoute = route(), tapAt = null;
+  on(document, "pointerdown", e => { tapAt = [e.clientX, e.clientY]; }, { capture: true, passive: true });
+  on(window, "hashchange", () => {
+    closeViewer(); closeCommons(); state.decorating = false;
+    const r = route(), dir = depth(r) > depth(lastRoute) ? "in" : depth(r) < depth(lastRoute) ? "out" : null;
+    lastRoute = r;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!dir || reduce || !document.startViewTransition) return render();
+    const de = document.documentElement;
+    de.dataset.vt = dir;
+    de.style.setProperty("--vto", tapAt && dir === "in" ? `${tapAt[0]}px ${tapAt[1]}px` : "50% 45%");
+    const vt = document.startViewTransition(() => render());
+    vt.finished.finally(() => { delete de.dataset.vt; });
+  });
   on(window, "scroll", () => { (state.scroll ||= {})[location.hash] = window.scrollY; }, { passive: true });
   on(window, "pagehide", () => flushText());
   on(document, "keydown", e => {
