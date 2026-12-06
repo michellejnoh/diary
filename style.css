@@ -1397,3 +1397,11 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .sr-why { font: 400 13px/1.45 var(--type); color: var(--pencil); overflow-wrap: anywhere; }
 .sr-why mark { background: rgba(233,225,199,.95); color: var(--ink); padding: 0 2px; box-shadow: 0 0 0 1px rgba(200,190,150,.4); }
 .sr-status { margin-top: 18px; }
+/* search results: the photo itself, bigger, with a separate way to the day */
+.sresult { align-items: flex-start; }
+.sresult img { width: 104px; height: 130px; }
+.sresult.textonly { padding-left: 4px; }
+.sr-go {
+  align-self: flex-start; margin-top: 6px; padding: 5px 10px 4px; font: 400 12px/1 var(--type); color: var(--ink); text-decoration: none;
+  background: var(--tape); background-image: var(--grain); background-blend-mode: multiply; transform: rotate(-1.5deg);
+}

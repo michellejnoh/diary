@@ -1,4 +1,4 @@
-export const VERSION = "94"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "95"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -1604,7 +1604,7 @@ export async function mount(root, state) {
       for (const it of d.collage?.items || []) if ((it.kind === "text" || it.kind === "scrap") && it.text) day(d.date).texts.push({ where: it.kind === "text" ? "writing on the page" : "a scrap", t: it.text });
       const sw = sweetRec(d.date); if (sw?.fortune) day(d.date).texts.push({ where: "fortune", t: sw.fortune });
     }
-    for (const p of photos) { const D = day(p.date); D.photos.push(p); if (p.caption) D.texts.push({ where: "caption", t: p.caption }); }
+    for (const p of photos) { const D = day(p.date); D.photos.push(p); if (p.caption) D.texts.push({ where: "caption", t: p.caption, photo: p }); }
     searchData = { byDay, photos };
     return searchData;
   }
@@ -1617,17 +1617,19 @@ export async function mount(root, state) {
     const data = searchData || await loadSearchData();
     const direct = [], related = [];
     // 1. written down, word for word
-    for (const D of data.byDay.values()) {
-      let hits = 0, first = null;
-      for (const x of D.texts) { const t = norm(x.t); let i = t.indexOf(qq); while (i >= 0) { hits++; first ||= x; i = t.indexOf(qq, i + qq.length); } }
-      if (hits) direct.push({ D, score: hits, why: `${first.where}: ${snippet(first.t, qq)}` });
+    // one result per place it's written: a caption brings its own photo; a note or writing on the page shows just the words
+    for (const D of data.byDay.values()) for (const x of D.texts) {
+      const t = norm(x.t); let hits = 0, i = t.indexOf(qq);
+      while (i >= 0) { hits++; i = t.indexOf(qq, i + qq.length); }
+      if (hits) direct.push({ D, photo: x.photo || null, score: hits, why: `${x.where}: ${snippet(x.t, qq)}` });
     }
     const draw = () => {
       if (stale()) return;
-      const card = ({ D, why }) => {
-        const p = D.photos[0], d = fromKey(D.k);
-        return `<a class="sresult" href="${D.k === todayKey() ? "#/" : `#/day/${D.k}`}">${p?.thumb ? `<img src="${url(p.thumb)}" alt="">` : `<span class="noimg"></span>`}
-          <span class="sr-body"><span class="sr-date">${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</span><span class="sr-why">${why}</span></span></a>`;
+      const card = ({ D, photo, why }) => {
+        const d = fromKey(D.k);
+        return `<div class="sresult${photo ? "" : " textonly"}">${photo ? `<img src="${url(photo.thumb || photo.blob)}" alt="">` : ""}
+          <span class="sr-body"><span class="sr-date">${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</span><span class="sr-why">${why}</span>
+          <a class="sr-go" href="${D.k === todayKey() ? "#/" : `#/day/${D.k}`}">Go to this day</a></span></div>`;
       };
       out.innerHTML = (direct.length ? `<h2 class="month-title">Written down</h2>${direct.sort((a, b) => b.score - a.score || b.D.k.localeCompare(a.D.k)).map(card).join("")}` : `<p class="typed sub">“${esc(q)}” isn’t written anywhere yet.</p>`)
         + (related.length ? `<h2 class="month-title">Related</h2>${related.sort((a, b) => b.score - a.score).map(card).join("")}` : "")
@@ -1639,20 +1641,31 @@ export async function mount(root, state) {
     if (stale()) return;
     const rel = await relatedWords(en);
     if (stale()) return;
-    const directSet = new Set(direct.map(x => x.D.k));
+    const directPhotos = new Set(direct.filter(x => x.photo).map(x => x.photo.id)), directText = new Set(direct.map(x => x.why));
     const terms = [{ w: en, r: 1 }, ...rel].filter(x => x.w);
-    const scoreDay = D => {
-      let best = 0, why = "";
-      for (const p of D.photos) for (const [lab, pr] of labelsOf(p.id) || []) for (const { w, r } of terms) {
-        if (lab.includes(w) || (w.length > 3 && w.includes(lab.split(",")[0]))) { const s = 60 * pr * r; if (s > best) { best = s; why = `a photo that looks like ${esc(lab.split(",")[0])}`; } }
-      }
-      for (const x of D.texts) { const t = norm(x.t); for (const { w, r } of rel) if (w.length > 2 && new RegExp(`\\b${w.replace(/[-]/g, "\\-")}\\b`).test(t)) { const s = 25 * r; if (s > best) { best = s; why = `${x.where}: ${snippet(x.t, w)}`; } } }
-      return { best, why };
-    };
+    // one result per photo that shows it, and per piece of writing that uses a word close in meaning
     const refresh = () => {
       if (stale()) return;
       related.length = 0;
-      for (const D of data.byDay.values()) { if (directSet.has(D.k)) continue; const { best, why } = scoreDay(D); if (best > 1.2) related.push({ D, score: best, why }); }
+      for (const D of data.byDay.values()) {
+        for (const p of D.photos) {
+          if (directPhotos.has(p.id)) continue;
+          let best = 0, why = "";
+          for (const [lab, pr] of labelsOf(p.id) || []) for (const { w, r } of terms)
+            if (lab.includes(w) || (w.length > 3 && w.includes(lab.split(",")[0]))) { const s2 = 60 * pr * r; if (s2 > best) { best = s2; why = `looks like ${esc(lab.split(",")[0])}`; } }
+          if (best > 1.2) related.push({ D, photo: p, score: best, why });
+        }
+        for (const x of D.texts) {
+          if (x.photo && directPhotos.has(x.photo.id)) continue;
+          const t = norm(x.t); let best = 0, why = "";
+          for (const { w, r } of rel) if (w.length > 2 && new RegExp(`\\b${w.replace(/[-]/g, "\\-")}\\b`).test(t)) { const s2 = 25 * r; if (s2 > best) { best = s2; why = `${x.where}: ${snippet(x.t, w)}`; } }
+          if (best > 1.2 && !directText.has(why)) related.push({ D, photo: x.photo || null, score: best, why });
+        }
+      }
+      // a photo found both ways shows once, with its best reason
+      const seen = new Map();
+      for (const r of related) { const key = r.photo ? r.photo.id : r.why; if (!seen.has(key) || seen.get(key).score < r.score) seen.set(key, r); }
+      related.splice(0, related.length, ...seen.values());
       draw();
     };
     refresh();
