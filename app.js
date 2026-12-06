@@ -1,4 +1,4 @@
-export const VERSION = "91"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "92"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -615,8 +615,8 @@ export async function mount(root, state) {
     hole: () => root.querySelector(".pocket.open") ? holeEl()?.getBoundingClientRect() : null,
     holeRect: () => holeEl()?.getBoundingClientRect(),
     onPocket: k => { const p = pocket(); if (!p.includes(k)) p.push(k); setPocket(p); const pk = root.querySelector(".pocket"); pk?.classList.add("gulp"); setTimeout(() => pk?.classList.remove("gulp"), 400); },
-    takeFromPocket: () => { const p = pocket(); const k = p.pop(); if (!k) return null; setPocket(p); const r = sweetRec(k); if (!r) return null;
-      const pk = root.querySelector(".pocket"); if (pk && !pk.classList.contains("open")) { pk.classList.add("open"); pk.setAttribute("aria-expanded", "true"); }
+    takeFromPocket: () => { if (!root.querySelector(".pocket.open")) return null; // only an open pocket can be shaken out
+      const p = pocket(); const k = p.pop(); if (!k) return null; setPocket(p); const r = sweetRec(k); if (!r) return null;
       return { i: r.i, k }; } };
   // motion access: asked for once, then remembered; if the phone has forgotten, the next tap asks again
   let motionSeen = false;
@@ -782,7 +782,7 @@ export async function mount(root, state) {
     const add = state.decorating ? "" : `
       <div class="ci ci-add" data-row="${addSlot.row}" data-vrow="${addSlot.row}" data-drop="${addSlot.drop}" style="${pos({ ...addSlot, rot: 0, z: 0 })}">
         <span class="tape" aria-hidden="true"></span><button class="add-tile" data-camera>${CAMERA}<span>${touch() ? "Take a photo" : "Add photos"}</span></button>
-        <span class="add-more">${touch() ? `<button class="link small" data-library>library</button><span class="dot">·</span>` : ""}<button class="link small" data-pastephoto>paste</button></span>
+        <span class="add-more">${touch() ? `<button class="link small" data-library>library</button><button class="link small" data-selfie>selfie</button>` : ""}<button class="link small" data-pastephoto>paste</button></span>
       </div>`;
     boardEl.innerHTML = col.items.map(itemHTML).join("") + add;
     boardEl.querySelectorAll(".caption").forEach(grow);
@@ -1793,6 +1793,30 @@ export async function mount(root, state) {
   };
 
   // ---------- actions ----------
+  // the front camera, inside the page: no flash of any kind (iPhone's own camera lights the screen white for selfies).
+  // The back camera stays iPhone's own, so its lenses (0.5x wide and the rest) are all there.
+  async function openSelfie() {
+    if (!navigator.mediaDevices?.getUserMedia) { alert("This browser can’t open the camera here."); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); }
+    catch { alert("The camera couldn’t be opened. Check that Safari is allowed to use it."); return; }
+    const box = document.createElement("div");
+    box.className = "selfiebox";
+    box.innerHTML = `<video playsinline autoplay muted></video><div class="sf-bar"><button class="link" data-sfclose>Close</button><button class="sf-shutter" data-sfshoot aria-label="Take the photo"></button><span class="sf-space"></span></div>`;
+    document.body.append(box);
+    const v = box.querySelector("video"); v.srcObject = stream;
+    const close = () => { stream.getTracks().forEach(t => t.stop()); box.remove(); };
+    box.addEventListener("click", async e => {
+      if (e.target.closest("[data-sfclose]")) return close();
+      if (!e.target.closest("[data-sfshoot]") || !v.videoWidth) return;
+      const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+      const g = c.getContext("2d"); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0); // saved the way you saw it, like a mirror
+      box.classList.add("snap");
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", .92));
+      close();
+      if (blob) addFiles([new File([blob], `selfie-${Date.now()}.jpg`, { type: "image/jpeg" })]);
+    });
+  }
   async function addFiles(files) {
     const k = route().date;
     for (const file of files) {
@@ -1890,7 +1914,7 @@ export async function mount(root, state) {
 
   // ---------- events (all removed on unmount) ----------
   on(document, "click", async e => {
-    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy],[data-pocket]");
+    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy],[data-pocket],[data-selfie]");
     if (!t) {
       if (viewerEl && e.target.classList?.contains("stage")) closeViewer();
       if (sheetEl && e.target === sheetEl) closeCommons();
@@ -1899,6 +1923,7 @@ export async function mount(root, state) {
     const has = a => t.hasAttribute(a);
     if (has("data-camera")) { const inp = touch() ? cameraInput : libraryInput; inp.value = ""; inp.click(); }
     else if (has("data-library")) { libraryInput.value = ""; libraryInput.click(); }
+    else if (has("data-selfie")) openSelfie();
     else if (t.dataset.open) openViewer(t.dataset.open);
     else if (has("data-close")) closeViewer();
     else if (t.dataset.step) step(Number(t.dataset.step));
