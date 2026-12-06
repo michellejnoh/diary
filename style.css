@@ -1371,3 +1371,6 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .sf-shutter:active { transform: scale(.94); }
 .selfiebox.snap video { animation: snap .25s ease; }
 @keyframes snap { 50% { opacity: .2; } }
+/* the open pocket's flap sits above the bar's tape */
+.pocket { z-index: 5; }
+.botbar::after { z-index: 1; }

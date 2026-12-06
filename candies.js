@@ -61,7 +61,7 @@ export function createShelf(sweets, opts = {}) {
   document.body.append(layer);
   const bodies = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let raf = 0, last = 0, shownKey = "", free = false, grav = { x: 0, y: 1 }, held = null, lastShake = 0;
+  let raf = 0, last = 0, shownKey = "", free = false, grav = { x: 0, y: 1 }, held = null, lastShake = 0, easeUntil = 0;
 
   // the room they move in: above the bottom bar (no ceiling), or the whole screen between the bars
   const box = () => ({ l: 0, r: innerWidth, t: free ? (opts.topH?.() || 0) : -1e5, b: innerHeight - (opts.botH?.() || 70) - 2 });
@@ -114,7 +114,7 @@ export function createShelf(sweets, opts = {}) {
   }
   function step(t) {
     const dt = Math.min(.033, (t - last) / 1000 || .016); last = t;
-    const bx = box(), G = 1500;
+    const bx = box(), easing = t < easeUntil, G = easing ? 420 : 1500; // after Free candy goes off they float gently down
     let moving = !!held;
     const downY = Math.abs(grav.y) >= Math.abs(grav.x);
     for (const b of bodies) {
@@ -122,6 +122,7 @@ export function createShelf(sweets, opts = {}) {
       const f = b.feel;
       b.vx += grav.x * G * dt; b.vy += grav.y * G * dt;
       if (free) { b.vx *= Math.pow(.6, dt); b.vy *= Math.pow(.6, dt); }
+      else if (easing) { b.vx *= Math.pow(.12, dt); b.vy *= Math.pow(.2, dt); }
       b.x += b.vx * dt; b.y += b.vy * dt;
       let touching = false;
       const hit = v => { b[v] = -b[v] * f.bounce; if (Math.abs(b[v]) < 40) b[v] = 0; if (b.kind === "soft" || b.kind === "block") b.squash = Math.min(.25, b.squash + .12); };
@@ -206,7 +207,11 @@ export function createShelf(sweets, opts = {}) {
       if (bodies.length > 12) bodies.shift().el.remove();
       wake();
     },
-    setFree(on) { free = !!on; layer.classList.toggle("free", free); if (!free) grav = { x: 0, y: 1 }; wake(); },
+    setFree(on) {
+      const was = free; free = !!on; layer.classList.toggle("free", free);
+      if (!free) { grav = { x: 0, y: 1 }; if (was) { easeUntil = performance.now() + 1600; bodies.forEach(b => { b.vy = Math.min(b.vy, 0) - 40; b.va = (Math.random() - .5) * 2; }); } }
+      wake();
+    },
     hide() { layer.hidden = true; },
     destroy() { cancelAnimationFrame(raf); removeEventListener("deviceorientation", onTilt); removeEventListener("devicemotion", onShake); layer.remove(); },
   };
