@@ -1,4 +1,4 @@
-export const VERSION = "93"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "94"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -450,6 +450,7 @@ export async function mount(root, state) {
     const h = location.hash;
     if (h === "#/archive") return { page: "archive" };
     if (h === "#/me") return { page: "me" };
+    if (h.startsWith("#/search")) return { page: "search", q: decodeURIComponent(h.split("q=")[1] || "") };
     const mm = h.match(/^#\/month\/(\d{4}-\d{2})$/);
     if (mm) return { page: "month", month: mm[1] };
     const m = h.match(/^#\/day\/(\d{4}-\d{2}-\d{2})$/);
@@ -479,7 +480,7 @@ export async function mount(root, state) {
     root.style.minHeight = oldH + "px"; // hold the page height so nothing jumps while swapping
     const flip = state.navDir;
     const r = route();
-    if (r.page === "archive") await renderArchive(); else if (r.page === "me") await renderMe(); else if (r.page === "month") await renderMonth(r.month); else await renderDay(r.date);
+    if (r.page === "archive") await renderArchive(); else if (r.page === "me") await renderMe(); else if (r.page === "month") await renderMonth(r.month); else if (r.page === "search") await renderSearch(r.q); else await renderDay(r.date);
     watchBars();
     updateShelf();
     if (state.viewer && r.page === "day") openViewer(state.viewer, false);
@@ -507,6 +508,10 @@ export async function mount(root, state) {
   // the little round account button in the top bar
   function meButton() {
     // a little paper seal with your initial stamped in red
+    const u = cloudStatus?.user, ini = (u?.name || "").trim()[0]?.toUpperCase() || "D";
+    return `<a class="findbtn" href="#/search" aria-label="Search your diary"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></a>${sealHTML()}`;
+  }
+  function sealHTML() {
     const u = cloudStatus?.user, ini = (u?.name || "").trim()[0]?.toUpperCase() || "D";
     return `<a class="me" href="#/me" aria-label="Your account and settings"><span>${esc(ini)}</span></a>`;
   }
@@ -1525,6 +1530,165 @@ export async function mount(root, state) {
     window.scrollTo(0, 0);
   }
 
+  // ---------- search ----------
+  // Days where the word is written come first. Below them, days that are related: a photo that shows it
+  // (recognised on this device), or writing that uses a word close in meaning, most related first.
+  const norm = t => String(t || "").toLowerCase().normalize("NFC");
+  const hasHangul = t => /[ㄱ-힝]/.test(t);
+  const relCache = new Map(), trCache = new Map();
+  async function getJSON(u, ms = 4000) {
+    const c = new AbortController(), tm = setTimeout(() => c.abort(), ms);
+    try { const r = await fetch(u, { signal: c.signal }); return r.ok ? await r.json() : null; } catch { return null; } finally { clearTimeout(tm); }
+  }
+  async function toEnglish(q) { // Korean words are looked up in English too, so they can match what's in the photos
+    if (!hasHangul(q)) return q;
+    if (trCache.has(q)) return trCache.get(q);
+    const j = await getJSON(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=ko|en`);
+    const t = norm(j?.responseData?.translatedText || "").replace(/[^a-z \-]/g, "").trim();
+    trCache.set(q, t); return t;
+  }
+  async function relatedWords(en) { // words close in meaning, with how close (0–1)
+    if (!en) return [];
+    if (relCache.has(en)) return relCache.get(en);
+    const j = await getJSON(`https://api.datamuse.com/words?ml=${encodeURIComponent(en)}&max=60`) || [];
+    const top = j[0]?.score || 1;
+    const out = j.filter(w => /^[a-z][a-z \-]+$/.test(w.word)).map(w => ({ w: w.word, r: Math.max(.05, (w.score || 0) / top) }));
+    relCache.set(en, out); return out;
+  }
+  // what's in each photo, worked out once on this device and kept
+  const labelsOf = id => { try { return JSON.parse(localStorage.getItem("diary.lbl." + id) || "null"); } catch { return null; } };
+  let labeler = null, labeling = false;
+  const loadScript = src => new Promise((res, rej) => { const s2 = document.createElement("script"); s2.src = src; s2.onload = res; s2.onerror = rej; document.head.append(s2); });
+  async function getLabeler() {
+    if (labeler) return labeler;
+    if (!window.tf) await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js");
+    if (!window.mobilenet) await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js");
+    // MobileNet v2 (about 14 MB, downloaded once and then kept by the browser); a second address in case the first moves
+    try { labeler = await window.mobilenet.load({ version: 2, alpha: 1.0 }); }
+    catch { labeler = await window.mobilenet.load({ version: 2, alpha: 1.0, modelUrl: "https://storage.googleapis.com/tfjs-models/savedmodel/mobilenet_v2_1.0_224/model.json", inputRange: [0, 1] }); }
+    return labeler;
+  }
+  async function labelPhotos(photos, onProgress) {
+    if (labeling) return; labeling = true;
+    try {
+      const todo = photos.filter(p => !labelsOf(p.id) && (p.thumb || p.blob));
+      if (!todo.length) return;
+      const m = await getLabeler();
+      for (let n = 0; n < todo.length; n++) {
+        const p = todo[n];
+        try {
+          const bmp = await createImageBitmap(p.thumb || p.blob);
+          const c = document.createElement("canvas"); c.width = 224; c.height = 224;
+          const g = c.getContext("2d"), sc = Math.max(224 / bmp.width, 224 / bmp.height);
+          g.drawImage(bmp, (224 - bmp.width * sc) / 2, (224 - bmp.height * sc) / 2, bmp.width * sc, bmp.height * sc);
+          const preds = await m.classify(c, 5);
+          localStorage.setItem("diary.lbl." + p.id, JSON.stringify(preds.filter(x => x.probability > .06).map(x => [x.className.toLowerCase(), +x.probability.toFixed(3)])));
+        } catch { localStorage.setItem("diary.lbl." + p.id, "[]"); }
+        onProgress?.(n + 1, todo.length);
+        await new Promise(r => setTimeout(r, 30));
+      }
+    } catch { onProgress?.(-1); } finally { labeling = false; }
+  }
+  function snippet(text, q) {
+    const t = String(text), i = norm(t).indexOf(q); if (i < 0) return esc(t.slice(0, 80));
+    const a = Math.max(0, i - 30), b = Math.min(t.length, i + q.length + 50);
+    return (a ? "…" : "") + esc(t.slice(a, i)) + `<mark>${esc(t.slice(i, i + q.length))}</mark>` + esc(t.slice(i + q.length, b)) + (b < t.length ? "…" : "");
+  }
+  let searchData = null;
+  async function loadSearchData() {
+    const [days, photos] = await Promise.all([raw.allOf("days"), raw.allOf("photos")]);
+    const byDay = new Map();
+    const day = k => byDay.get(k) || (byDay.set(k, { k, texts: [], photos: [] }), byDay.get(k));
+    for (const d of days) {
+      if (d.note) day(d.date).texts.push({ where: "note", t: d.note });
+      for (const it of d.collage?.items || []) if ((it.kind === "text" || it.kind === "scrap") && it.text) day(d.date).texts.push({ where: it.kind === "text" ? "writing on the page" : "a scrap", t: it.text });
+      const sw = sweetRec(d.date); if (sw?.fortune) day(d.date).texts.push({ where: "fortune", t: sw.fortune });
+    }
+    for (const p of photos) { const D = day(p.date); D.photos.push(p); if (p.caption) D.texts.push({ where: "caption", t: p.caption }); }
+    searchData = { byDay, photos };
+    return searchData;
+  }
+  let searchSeq = 0;
+  async function runSearch(q) {
+    const out = root.querySelector("#results"); if (!out) return;
+    const my = ++searchSeq, stale = () => my !== searchSeq || !root.querySelector("#results");
+    const qq = norm(q).trim();
+    if (!qq) { out.innerHTML = `<p class="typed sub">Search your notes, captions, writing on the pages and what’s in your photos.</p>`; return; }
+    const data = searchData || await loadSearchData();
+    const direct = [], related = [];
+    // 1. written down, word for word
+    for (const D of data.byDay.values()) {
+      let hits = 0, first = null;
+      for (const x of D.texts) { const t = norm(x.t); let i = t.indexOf(qq); while (i >= 0) { hits++; first ||= x; i = t.indexOf(qq, i + qq.length); } }
+      if (hits) direct.push({ D, score: hits, why: `${first.where}: ${snippet(first.t, qq)}` });
+    }
+    const draw = () => {
+      if (stale()) return;
+      const card = ({ D, why }) => {
+        const p = D.photos[0], d = fromKey(D.k);
+        return `<a class="sresult" href="${D.k === todayKey() ? "#/" : `#/day/${D.k}`}">${p?.thumb ? `<img src="${url(p.thumb)}" alt="">` : `<span class="noimg"></span>`}
+          <span class="sr-body"><span class="sr-date">${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</span><span class="sr-why">${why}</span></span></a>`;
+      };
+      out.innerHTML = (direct.length ? `<h2 class="month-title">Written down</h2>${direct.sort((a, b) => b.score - a.score || b.D.k.localeCompare(a.D.k)).map(card).join("")}` : `<p class="typed sub">“${esc(q)}” isn’t written anywhere yet.</p>`)
+        + (related.length ? `<h2 class="month-title">Related</h2>${related.sort((a, b) => b.score - a.score).map(card).join("")}` : "")
+        + `<p class="typed sub sr-status" id="srstatus"></p>`;
+    };
+    draw();
+    // 2. related: photos that show it, and writing with words close in meaning
+    const en = await toEnglish(qq);
+    if (stale()) return;
+    const rel = await relatedWords(en);
+    if (stale()) return;
+    const directSet = new Set(direct.map(x => x.D.k));
+    const terms = [{ w: en, r: 1 }, ...rel].filter(x => x.w);
+    const scoreDay = D => {
+      let best = 0, why = "";
+      for (const p of D.photos) for (const [lab, pr] of labelsOf(p.id) || []) for (const { w, r } of terms) {
+        if (lab.includes(w) || (w.length > 3 && w.includes(lab.split(",")[0]))) { const s = 60 * pr * r; if (s > best) { best = s; why = `a photo that looks like ${esc(lab.split(",")[0])}`; } }
+      }
+      for (const x of D.texts) { const t = norm(x.t); for (const { w, r } of rel) if (w.length > 2 && new RegExp(`\\b${w.replace(/[-]/g, "\\-")}\\b`).test(t)) { const s = 25 * r; if (s > best) { best = s; why = `${x.where}: ${snippet(x.t, w)}`; } } }
+      return { best, why };
+    };
+    const refresh = () => {
+      if (stale()) return;
+      related.length = 0;
+      for (const D of data.byDay.values()) { if (directSet.has(D.k)) continue; const { best, why } = scoreDay(D); if (best > 1.2) related.push({ D, score: best, why }); }
+      draw();
+    };
+    refresh();
+    // look inside photos that haven't been looked at yet (once per photo; the model is about 14 MB, downloaded the first time)
+    const pending = data.photos.filter(p => !labelsOf(p.id)).length;
+    if (pending) {
+      const st = () => root.querySelector("#srstatus");
+      if (st()) st().textContent = `Looking at your photos… 0 of ${pending}`;
+      await labelPhotos(data.photos, (n, total) => {
+        if (n < 0) { if (st()) st().textContent = "Couldn’t look inside the photos right now (no connection?). Written words still work."; return; }
+        if (st()) st().textContent = n < total ? `Looking at your photos… ${n} of ${total}` : "";
+        if (n === total || n % 5 === 0) refresh();
+      });
+    }
+  }
+  async function renderSearch(q) {
+    bodyPaper(defPaper());
+    searchData = null;
+    root.innerHTML = `
+      <div class="wrap plainpage">
+        <header class="top"><div class="barin topstack">
+          <a class="wordmark bigmark" href="#/">Diary</a>${meButton()}
+          <div class="daterow"><h1 class="page-title day-title big-date datestamp">SEARCH</h1></div>
+        </div></header>
+        <form class="searchbox" role="search" onsubmit="return false"><input id="q" type="search" placeholder="a word, a place, a thing…" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></form>
+        <div id="results"></div>
+      </div>
+      <nav class="botbar" aria-label="Pages"><div class="barin"><a class="barbtn" href="#/">${BAR_ICON.today}<span class="bl">Today</span></a><a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a></div></nav>`;
+    const inp = root.querySelector("#q");
+    let tm = 0;
+    inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { history.replaceState(null, "", "#/search?q=" + encodeURIComponent(inp.value)); runSearch(inp.value); }, 300); });
+    if (!q) inp.focus();
+    runSearch(q);
+    window.scrollTo(0, 0);
+  }
+
   // ---------- account and settings ----------
   // a diary keeper's card, typed in: no account photo
   let meStats = null;
@@ -2080,7 +2244,7 @@ export async function mount(root, state) {
     cloudConfigured = !!cfg?.apiKey;
     if (cloudConfigured) {
       cloud = await C.startCloud(cfg, local, {
-        onStatus: st => { cloudStatus = st; const a = root.querySelector("#account"); if (a) a.innerHTML = accountHTML(); root.querySelectorAll(".me").forEach(m => m.outerHTML = meButton()); const mc = root.querySelector(".mecard"); if (mc) mc.innerHTML = meCardHTML(); },
+        onStatus: st => { cloudStatus = st; const a = root.querySelector("#account"); if (a) a.innerHTML = accountHTML(); root.querySelectorAll(".me").forEach(m => m.outerHTML = sealHTML()); const mc = root.querySelector(".mecard"); if (mc) mc.innerHTML = meCardHTML(); },
         onRemoteChange: () => {
           const busy = state.decorating || document.activeElement?.matches?.("textarea, input, [contenteditable='true']") || sheetEl;
           if (busy) pendingRemote = true; else render();
