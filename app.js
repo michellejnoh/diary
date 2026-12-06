@@ -1,4 +1,4 @@
-export const VERSION = "95"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "96"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -576,8 +576,8 @@ export async function mount(root, state) {
   }
   const grow = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; };
 
-  // ---------- a sweet on the note: a new one each day at 5 in the morning ----------
-  const sweetDay = () => keyOf(new Date(Date.now() - 5 * 3600e3)); // the day starts at 05:00
+  // ---------- a sweet on the note: a new one each day at midnight ----------
+  const sweetDay = () => todayKey(); // a new sweet as soon as the day turns, at midnight
   const sweetRec = k => { try { return JSON.parse(localStorage.getItem("diary.sweet." + k) || "null"); } catch { return null; } };
   const saveSweet = (k, r) => { try { localStorage.setItem("diary.sweet." + k, JSON.stringify(r)); } catch {} };
   let sweetsMod = null;
