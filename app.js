@@ -1,4 +1,4 @@
-export const VERSION = "90"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "91"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -558,6 +558,7 @@ export async function mount(root, state) {
           <button class="barbtn" data-decorate>${BAR_ICON.decorate}<span class="bl">Decorate</span></button>
           <a class="barbtn" href="#/archive">${BAR_ICON.archive}<span class="bl">Archive</span></a>
           ${isToday ? `<span class="daynav off" aria-hidden="true">›</span>` : `<a class="daynav" href="${hrefOf(nextK)}" data-nav="next" aria-label="Next day">›</a>`}
+          <button class="pocket" data-pocket aria-expanded="false" aria-label="Pocket for sweets"><span class="pk-hole"></span><span class="pk-flap"></span></button>
           <button class="candyswitch" data-freecandy role="switch" aria-checked="${freeCandy()}" aria-label="Free candy"><span class="cs-track"><span class="cs-knob"></span></span><span class="cs-label">Free candy</span></button>
         </div>
       </nav>`}
@@ -609,19 +610,36 @@ export async function mount(root, state) {
   }
   // the unwrapped sweets roll along the bottom of the day pages (the 12 most recent)
   let shelf = null;
-  const shelfOpts = { topH: () => (root.querySelector("header.top")?.offsetHeight || 0) + 8, botH: () => root.querySelector(".botbar")?.offsetHeight || 70 };
+  const holeEl = () => root.querySelector(".pocket .pk-hole");
+  const shelfOpts = { topH: () => (root.querySelector("header.top")?.offsetHeight || 0) + 8, botH: () => root.querySelector(".botbar")?.offsetHeight || 70,
+    hole: () => root.querySelector(".pocket.open") ? holeEl()?.getBoundingClientRect() : null,
+    holeRect: () => holeEl()?.getBoundingClientRect(),
+    onPocket: k => { const p = pocket(); if (!p.includes(k)) p.push(k); setPocket(p); const pk = root.querySelector(".pocket"); pk?.classList.add("gulp"); setTimeout(() => pk?.classList.remove("gulp"), 400); },
+    takeFromPocket: () => { const p = pocket(); const k = p.pop(); if (!k) return null; setPocket(p); const r = sweetRec(k); if (!r) return null;
+      const pk = root.querySelector(".pocket"); if (pk && !pk.classList.contains("open")) { pk.classList.add("open"); pk.setAttribute("aria-expanded", "true"); }
+      return { i: r.i, k }; } };
+  // motion access: asked for once, then remembered; if the phone has forgotten, the next tap asks again
+  let motionSeen = false;
+  addEventListener("deviceorientation", () => { motionSeen = true; }, { once: true });
+  async function askMotionAccess() {
+    if (motionSeen) return;
+    if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) { try { await DeviceOrientationEvent.requestPermission(); } catch {} }
+    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch {} }
+  }
+  if (localStorage.getItem("diary.freeCandy") === "1") on(document, "pointerdown", () => { setTimeout(() => { if (!motionSeen) askMotionAccess(); }, 0); }, { once: true });
   const freeCandy = () => { try { return localStorage.getItem("diary.freeCandy") === "1"; } catch { return false; } };
   async function toggleFreeCandy(btn) {
     const on = !freeCandy();
-    if (on && typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
-      try { await DeviceOrientationEvent.requestPermission(); } catch {} // iPhone asks once; without it they still roam, pulled straight down
-    }
+    if (on) await askMotionAccess(); // only asks if the phone isn't already sending its tilt
     try { localStorage.setItem("diary.freeCandy", on ? "1" : "0"); } catch {}
     btn.setAttribute("aria-checked", String(on));
     await updateShelf(); shelf?.setFree(on);
   }
-  const openedSweets = () => Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
-    .map(k => sweetRec(k.slice(12))).filter(r => r?.opened).map(r => r.i).slice(-12);
+  // sweets dropped into the pocket in the bottom bar are kept out of sight until they're shaken out again
+  const pocket = () => { try { return JSON.parse(localStorage.getItem("diary.pocket") || "[]"); } catch { return []; } };
+  const setPocket = p => { try { localStorage.setItem("diary.pocket", JSON.stringify(p)); } catch {} };
+  const openedSweets = () => { const pk = new Set(pocket()); return Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
+    .map(k => ({ k: k.slice(12), r: sweetRec(k.slice(12)) })).filter(x => x.r?.opened && !pk.has(x.k)).map(x => ({ i: x.r.i, k: x.k })).slice(-12); };
   async function updateShelf() {
     if (route().page !== "day" || state.decorating) { shelf?.hide(); return; }
     const list = openedSweets();
@@ -645,7 +663,7 @@ export async function mount(root, state) {
     // the sweet itself falls out and rolls down to the others
     const r = spot.getBoundingClientRect();
     if (!shelf) { const { createShelf } = await import(`./candies.js?v=${VERSION}`); shelf = createShelf((await sweets()).SWEETS, shelfOpts); shelf.setFree(freeCandy()); shelf.show(openedSweets().slice(0, -1)); }
-    shelf.drop(rec.i, r.left + r.width / 2, r.top + r.height / 2, openedSweets().join(","));
+    shelf.drop(rec.i, k, r.left + r.width / 2, r.top + r.height / 2, openedSweets().map(x => x.k).join(","));
   }
   // if the diary is left open overnight, the sweet still turns up at 5
   const sweetTimer = setInterval(() => {
@@ -1872,7 +1890,7 @@ export async function mount(root, state) {
 
   // ---------- events (all removed on unmount) ----------
   on(document, "click", async e => {
-    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy]");
+    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy],[data-pocket]");
     if (!t) {
       if (viewerEl && e.target.classList?.contains("stage")) closeViewer();
       if (sheetEl && e.target === sheetEl) closeCommons();
@@ -1918,6 +1936,7 @@ export async function mount(root, state) {
     else if (t.dataset.pick) pickCommons(t);
     else if (t.dataset.sweet) openSweet(t);
     else if (t.hasAttribute("data-freecandy")) toggleFreeCandy(t);
+    else if (t.hasAttribute("data-pocket")) { const o = t.classList.toggle("open"); t.setAttribute("aria-expanded", String(o)); }
     else if (t.dataset.jarshape) { try { localStorage.setItem("diary.jar", t.dataset.jarshape); } catch {} drawJar(); }
     else if (t.dataset.jarcandy) { askMotion(); showJarNote(t); }
     else if (t.dataset.abcolor || t.dataset.abmat) {

@@ -61,15 +61,15 @@ export function createShelf(sweets, opts = {}) {
   document.body.append(layer);
   const bodies = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let raf = 0, last = 0, nudgeTimer = 0, shownKey = "", free = false, grav = { x: 0, y: 1 }, held = null;
+  let raf = 0, last = 0, shownKey = "", free = false, grav = { x: 0, y: 1 }, held = null, lastShake = 0;
 
   // the room they move in: above the bottom bar (no ceiling), or the whole screen between the bars
   const box = () => ({ l: 0, r: innerWidth, t: free ? (opts.topH?.() || 0) : -1e5, b: innerHeight - (opts.botH?.() || 70) - 2 });
-  function make(i) {
+  function make(i, k) {
     const { el, L, round } = candyEl(sweets[i % sweets.length]);
     layer.append(el);
     const b = { el, body: el.querySelector(".c-body"), shadow: el.querySelector(".c-shadow"), kind: L.kind, feel: FEEL[L.kind], round,
-      w: L.w, h: L.h, r: Math.max(L.w, L.h) / 2 * (round ? 1 : .72), x: 0, y: 0, vx: 0, vy: 0, ang: 0, va: 0, squash: 0 };
+      w: L.w, h: L.h, r: Math.max(L.w, L.h) / 2 * (round ? 1 : .72), x: 0, y: 0, vx: 0, vy: 0, ang: 0, va: 0, squash: 0, k };
     el.addEventListener("pointerdown", e => grab(e, b));
     return b;
   }
@@ -92,6 +92,14 @@ export function createShelf(sweets, opts = {}) {
       if (Math.hypot(z[0] - a[0], z[1] - a[1]) < 4) { b.vy = -380 - Math.random() * 200; b.vx += (Math.random() - .5) * 300; }
       b.va = b.vx / b.r * .4;
       b.el.classList.remove("held"); held = null;
+      // let go over the open pocket in the bar: it drops in and is gone
+      const hole = opts.hole?.();
+      if (hole && b.x > hole.left - 6 && b.x < hole.right + 6 && b.y > hole.top - 10 && b.y < hole.bottom + 8) {
+        b.el.classList.add("swallow"); b.el.style.setProperty("--hx", (hole.left + hole.width / 2 - b.x) + "px"); b.el.style.setProperty("--hy", (hole.top + hole.height / 2 - b.y) + "px");
+        bodies.splice(bodies.indexOf(b), 1);
+        setTimeout(() => b.el.remove(), 380);
+        opts.onPocket?.(b.k);
+      }
       b.el.removeEventListener("pointermove", move); b.el.removeEventListener("pointerup", up); b.el.removeEventListener("pointercancel", up);
       wake();
     };
@@ -153,14 +161,22 @@ export function createShelf(sweets, opts = {}) {
     raf = moving || free ? requestAnimationFrame(step) : 0; // with Free candy on, keep following the tilt
   }
   function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } }
-  function nudgeLater() { // now and then one gets a little push, as if the table were bumped
-    clearTimeout(nudgeTimer);
-    if (reduce) return;
-    nudgeTimer = setTimeout(() => {
-      if (!free && bodies.length && !document.hidden && !layer.hidden) { const b = bodies[Math.floor(Math.random() * bodies.length)]; b.vx += (Math.random() < .5 ? -1 : 1) * (60 + Math.random() * 90); wake(); }
-      nudgeLater();
-    }, 6000 + Math.random() * 9000);
-  }
+  // turned upside down with Free candy on, a good shake tips a sweet back out of the pocket
+  const onShake = e => {
+    if (!free || layer.hidden || grav.y > -.45) return;
+    const a = e.acceleration || e.accelerationIncludingGravity; if (!a) return;
+    const m = Math.abs(Math.hypot(a.x || 0, a.y || 0, a.z || 0) - (e.acceleration ? 0 : 9.8)), now = performance.now();
+    if (m < 7 || now - lastShake < 220) return;
+    lastShake = now;
+    const out = opts.takeFromPocket?.(); if (!out) return;
+    const hole = opts.holeRect?.(); if (!hole) return;
+    const b = make(out.i, out.k);
+    b.x = hole.left + hole.width / 2; b.y = hole.top + hole.height / 2;
+    b.vx = grav.x * 500 + (Math.random() - .5) * 200; b.vy = grav.y * 600 - 100; b.va = (Math.random() - .5) * 20;
+    b.el.classList.add("popout");
+    bodies.push(b); place(b); wake();
+  };
+  addEventListener("devicemotion", onShake);
   // the phone's tilt becomes the pull
   const onTilt = e => {
     if (!free || e.beta == null) return;
@@ -174,24 +190,24 @@ export function createShelf(sweets, opts = {}) {
   return {
     show(list) {
       layer.hidden = false;
-      const key = list.join(",");
+      const key = list.map(x => x.k).join(",");
       if (key === shownKey) return;
       shownKey = key;
       bodies.splice(0).forEach(b => b.el.remove());
       const bx = box();
-      list.forEach((i, n) => { const b = make(i); b.x = 30 + ((n * 47 + 13) % Math.max(60, innerWidth - 60)); b.y = bx.b - b.r; b.ang = n * 1.3; bodies.push(b); place(b); });
-      wake(); nudgeLater();
+      list.forEach(({ i, k }, n) => { const b = make(i, k); b.x = 30 + ((n * 47 + 13) % Math.max(60, innerWidth - 60)); b.y = bx.b - b.r; b.ang = n * 1.3; bodies.push(b); place(b); });
+      wake();
     },
     // a new one, dropped in from where it was opened
-    drop(i, fromX, fromY, key) {
+    drop(i, k, fromX, fromY, key) {
       layer.hidden = false;
-      const b = make(i); b.x = fromX; b.y = fromY; b.vx = -60 + Math.random() * 40; b.vy = -120;
+      const b = make(i, k); b.x = fromX; b.y = fromY; b.vx = -60 + Math.random() * 40; b.vy = -120;
       bodies.push(b); place(b); shownKey = key || "";
       if (bodies.length > 12) bodies.shift().el.remove();
-      wake(); nudgeLater();
+      wake();
     },
     setFree(on) { free = !!on; layer.classList.toggle("free", free); if (!free) grav = { x: 0, y: 1 }; wake(); },
     hide() { layer.hidden = true; },
-    destroy() { clearTimeout(nudgeTimer); cancelAnimationFrame(raf); removeEventListener("deviceorientation", onTilt); layer.remove(); },
+    destroy() { cancelAnimationFrame(raf); removeEventListener("deviceorientation", onTilt); removeEventListener("devicemotion", onShake); layer.remove(); },
   };
 }

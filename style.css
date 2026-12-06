@@ -1327,3 +1327,33 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
   100% { translate: 0 0; rotate: 0deg; }
 }
 @media (prefers-reduced-motion: reduce) { .jar-room .candy.rattle { animation: none; } }
+
+/* ---------- the pocket: a torn, folded-down flap in the bottom bar with a dark hole under it ---------- */
+.pocket {
+  position: absolute; left: max(14px, env(safe-area-inset-left)); top: calc(50% + 2px); transform: translateY(-50%);
+  width: 46px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; perspective: 160px;
+}
+.pk-hole {
+  position: absolute; inset: 4px 3px 3px; border-radius: 50% 46% 52% 48% / 55% 50% 50% 45%;
+  background: radial-gradient(ellipse at 50% 40%, #050403 0 45%, #17130D 70%, #3A3125 100%);
+  box-shadow: inset 0 4px 6px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.5);
+  clip-path: polygon(0 30%, 8% 8%, 22% 14%, 34% 0, 50% 10%, 64% 2%, 78% 12%, 92% 4%, 100% 26%, 96% 50%, 100% 74%, 90% 96%, 72% 88%, 56% 100%, 40% 90%, 24% 100%, 8% 90%, 0 70%, 4% 50%);
+}
+.pk-flap {
+  position: absolute; inset: 0; transform-origin: 50% 0; transition: transform .45s cubic-bezier(.3,.7,.3,1);
+  background-color: var(--bar); background-image: var(--grain-even); background-blend-mode: soft-light;
+  clip-path: polygon(0 22%, 9% 4%, 20% 12%, 33% 0, 47% 9%, 61% 1%, 75% 11%, 89% 3%, 100% 20%, 97% 48%, 100% 78%, 88% 100%, 70% 92%, 54% 100%, 38% 92%, 22% 100%, 7% 92%, 0 76%, 3% 48%);
+  box-shadow: inset 0 -2px 3px rgba(60,50,30,.25);
+  filter: drop-shadow(0 1px 1px rgba(60,50,30,.35));
+}
+.pk-flap::after { content: ""; position: absolute; left: 30%; right: 30%; top: 46%; height: 1px; background: rgba(60,50,30,.25); } /* the crease where it folds */
+/* opened: the flap folds up over the top edge, showing its paler back */
+.pocket.open .pk-flap { transform: rotateX(172deg); background-color: #F3EEE2; }
+.pocket.gulp .pk-hole { animation: gulp .4s ease; }
+@keyframes gulp { 40% { transform: scale(1.12, .9); } }
+/* a sweet dropping into it, and one tipping back out */
+.candy.swallow { animation: swallow .38s cubic-bezier(.5,0,.8,.4) forwards; pointer-events: none; }
+@keyframes swallow { to { translate: var(--hx) var(--hy); scale: .15; opacity: 0; } }
+.candy.popout { animation: popout .3s ease-out; }
+@keyframes popout { from { scale: .2; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pk-flap { transition: none; } .candy.swallow, .candy.popout { animation: none; } }
