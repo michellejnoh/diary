@@ -1405,3 +1405,10 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
   align-self: flex-start; margin-top: 6px; padding: 5px 10px 4px; font: 400 12px/1 var(--type); color: var(--ink); text-decoration: none;
   background: var(--tape); background-image: var(--grain); background-blend-mode: multiply; transform: rotate(-1.5deg);
 }
+
+/* sweets kept off the screen look faded in the jar */
+.jar-room .candy.offscreen { opacity: .4; filter: grayscale(.5); }
+.jn-toggle { display: block; margin-top: 8px; padding: 4px 9px 3px; border: 0; cursor: pointer; font: 400 11px/1 var(--type); color: var(--ink);
+  background: var(--tape); background-image: var(--grain); background-blend-mode: multiply; }
+.candyswitch.inline { position: static; transform: none; flex-direction: row; gap: 8px; margin: 2px 0 6px; padding: 4px 0; }
+.candyswitch.inline .cs-label { font-size: 12px; color: var(--ink); }
