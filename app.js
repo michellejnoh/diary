@@ -1,4 +1,4 @@
-export const VERSION = "96"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "97"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -604,7 +604,7 @@ export async function mount(root, state) {
   const fortuneHTML = (f, unfold) => `<p class="fortune${unfold ? " unfold" : ""}"><span>${esc(f || "")}</span></p>`;
   async function fetchFortune() {
     try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 3000);
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 1500);
       const r = await fetch("https://api.adviceslip.com/advice", { cache: "no-store", signal: ctl.signal });
       clearTimeout(tm);
       const j = JSON.parse(await r.text());
@@ -624,14 +624,15 @@ export async function mount(root, state) {
       const p = pocket(); const k = p.pop(); if (!k) return null; setPocket(p); const r = sweetRec(k); if (!r) return null;
       return { i: r.i, k }; } };
   // motion access: asked for once, then remembered; if the phone has forgotten, the next tap asks again
-  let motionSeen = false;
-  addEventListener("deviceorientation", () => { motionSeen = true; }, { once: true });
+  // tilt and shaking are two separate permissions on iPhone; each is asked for only if it isn't already coming in
+  let tiltSeen = false, shakeSeen = false;
+  addEventListener("deviceorientation", e => { if (e.beta != null) tiltSeen = true; });
+  addEventListener("devicemotion", e => { if (e.acceleration || e.accelerationIncludingGravity) shakeSeen = true; });
   async function askMotionAccess() {
-    if (motionSeen) return;
-    if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) { try { await DeviceOrientationEvent.requestPermission(); } catch {} }
-    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch {} }
+    if (!tiltSeen && typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) { try { await DeviceOrientationEvent.requestPermission(); } catch {} }
+    if (!shakeSeen && typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch {} }
   }
-  if (localStorage.getItem("diary.freeCandy") === "1") on(document, "pointerdown", () => { setTimeout(() => { if (!motionSeen) askMotionAccess(); }, 0); }, { once: true });
+  on(document, "pointerdown", () => { if (localStorage.getItem("diary.freeCandy") === "1" && (!tiltSeen || !shakeSeen)) askMotionAccess(); });
   const freeCandy = () => { try { return localStorage.getItem("diary.freeCandy") === "1"; } catch { return false; } };
   async function toggleFreeCandy(btn) {
     const on = !freeCandy();
@@ -1914,7 +1915,7 @@ export async function mount(root, state) {
   ctl.signal.addEventListener("abort", () => removeEventListener("devicemotion", onMotion));
   async function askMotion() { // iPhone asks once before it shares shaking
     if (motionAsked) return; motionAsked = true;
-    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch {} }
+    if (!shakeSeen && typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { await DeviceMotionEvent.requestPermission(); } catch {} }
   }
   function showJarNote(t) {
     root.querySelectorAll(".jarnote").forEach(n => n.remove());

@@ -61,7 +61,7 @@ export function createShelf(sweets, opts = {}) {
   document.body.append(layer);
   const bodies = [];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let raf = 0, last = 0, shownKey = "", free = false, grav = { x: 0, y: 1 }, held = null, lastShake = 0, easeUntil = 0;
+  let raf = 0, last = 0, shownKey = "", free = false, grav = { x: 0, y: 1 }, held = null, lastShake = 0, easeUntil = 0, faceDown = false, prevA = null;
 
   // the room they move in: above the bottom bar (no ceiling), or the whole screen between the bars
   const box = () => ({ l: 0, r: innerWidth, t: free ? (opts.topH?.() || 0) : -1e5, b: innerHeight - (opts.botH?.() || 70) - 2 });
@@ -164,16 +164,20 @@ export function createShelf(sweets, opts = {}) {
   function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } }
   // turned upside down with Free candy on, a good shake tips a sweet back out of the pocket
   const onShake = e => {
-    if (!free || layer.hidden || grav.y > -.45) return;
-    const a = e.acceleration || e.accelerationIncludingGravity; if (!a) return;
-    const m = Math.abs(Math.hypot(a.x || 0, a.y || 0, a.z || 0) - (e.acceleration ? 0 : 9.8)), now = performance.now();
+    if (!free || layer.hidden || (grav.y > -.45 && !faceDown)) return; // held upside down, or screen to the floor
+    // how hard it's being shaken: from plain acceleration if the phone gives it, otherwise from how fast the pull changes
+    const a = e.acceleration, g = e.accelerationIncludingGravity;
+    let m = 0;
+    if (a && a.x != null) m = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+    else if (g && g.x != null) { if (prevA) m = Math.hypot(g.x - prevA.x, g.y - prevA.y, g.z - prevA.z) * 1.4; prevA = { x: g.x, y: g.y, z: g.z }; }
+    const now = performance.now();
     if (m < 7 || now - lastShake < 220) return;
     lastShake = now;
     const out = opts.takeFromPocket?.(); if (!out) return;
     const hole = opts.holeRect?.(); if (!hole) return;
     const b = make(out.i, out.k);
     b.x = hole.left + hole.width / 2; b.y = hole.top + hole.height / 2;
-    b.vx = grav.x * 500 + (Math.random() - .5) * 200; b.vy = grav.y * 600 - 100; b.va = (Math.random() - .5) * 20;
+    b.vx = grav.x * 500 + (Math.random() - .5) * 260; b.vy = faceDown ? -260 - Math.random() * 200 : grav.y * 600 - 100; b.va = (Math.random() - .5) * 20;
     b.el.classList.add("popout");
     bodies.push(b); place(b); wake();
   };
@@ -185,6 +189,7 @@ export function createShelf(sweets, opts = {}) {
     let gx = Math.sin((e.gamma || 0) * Math.PI / 180), gy = Math.sin((e.beta || 0) * Math.PI / 180);
     if (so === 90) [gx, gy] = [gy, -gx]; else if (so === 270) [gx, gy] = [-gy, gx]; else if (so === 180) [gx, gy] = [-gx, -gy];
     grav = { x: gx, y: gy };
+    faceDown = Math.abs(e.beta || 0) > 125;
   };
   addEventListener("deviceorientation", onTilt);
 
