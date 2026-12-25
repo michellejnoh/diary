@@ -1,4 +1,4 @@
-export const VERSION = "102"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "103"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -15,12 +15,6 @@ const timeOf = ms => {
 };
 // 11:11, morning or night: the minute for making a wish
 const isWish = ms => { const d = new Date(ms); return d.getMinutes() === 11 && d.getHours() % 12 === 11; };
-const WISH_ART = `<svg class="wish-star" viewBox="0 0 120 70" aria-hidden="true">
-  <path d="M8 52 C 34 46, 58 36, 82 24" fill="none" stroke="#E3B341" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1 5" opacity=".9"/>
-  <path d="M14 60 C 38 52, 60 42, 80 30" fill="none" stroke="#E3B341" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="1 6" opacity=".6"/>
-  <path d="M96 6 l4.6 10.4 11.2 1-8.5 7.4 2.6 11-9.9-5.9-9.9 5.9 2.6-11-8.5-7.4 11.2-1z" fill="#F2C94C" stroke="#B9862A" stroke-width="1.4" stroke-linejoin="round"/>
-  <path d="M93 13 l3 1.5" stroke="#FFF6D6" stroke-width="1.6" stroke-linecap="round"/>
-</svg><span class="wish-sp s1"></span><span class="wish-sp s2"></span><span class="wish-sp s3"></span>`;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const touch = () => matchMedia("(pointer: coarse)").matches;
 
@@ -765,9 +759,9 @@ export async function mount(root, state) {
     if (i.kind === "photo") {
       const p = photoMap()[i.ref]; if (!p) return "";
       const sameDay = keyOf(new Date(p.added)) === p.date, wish = sameDay && isWish(p.added);
-      const time = sameDay ? `<span class="time${wish ? " wish-time" : ""}">${timeOf(p.added)}${wish ? `<span class="wish-word"> make a wish</span>` : ""}</span>` : "";
+      const time = sameDay ? `<span class="time${wish ? " wish-time" : ""}">${timeOf(p.added)}${wish ? `<span class="wish-word">make a wish</span>` : ""}</span>` : "";
       const img = `<span class="photo"><img src="${url(p.blob)}" alt="" draggable="false" class="${developIds.has(p.id) ? "developing" : ""}"></span>`;
-      inner = `<span class="tape" aria-hidden="true"></span>` + (wish ? `<span class="wish" aria-hidden="true">${WISH_ART}</span>` : "") + (editing
+      inner = `<span class="tape" aria-hidden="true"></span>` + (editing
         ? `<div class="frame">${img}</div><div class="cap">${time}<p class="ccap${p.caption ? "" : " empty"}">${esc(p.caption || "write about this one")}</p></div>`
         : `<button class="frame" data-open="${p.id}" aria-label="Open photo">${img}</button>
            <div class="cap">${time}<label class="sr" for="cap-${p.id}">Note for this photo</label><textarea class="caption" id="cap-${p.id}" data-cap="${p.id}" rows="1" placeholder="write about this one">${esc(p.caption)}</textarea></div>`);

@@ -1426,3 +1426,4 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .wish-word { color: #B9862A; font-style: normal; }
 @media (prefers-reduced-motion: reduce) { .wish-star, .wish-sp { animation: none; } .wish-sp { opacity: .8; } }
 .wish { right: -6%; top: -20%; width: 66%; }
+.wish-word { display: block; }
