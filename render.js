@@ -327,8 +327,19 @@ function drawPhoto(ctx, g, el, img, p, s, opt) {
       ctx.font = `${fs}px "Caveat", "Nanum Pen Script", sans-serif`; ctx.fillStyle = album ? "#EEEBE2" : INK;
       wrapLines(ctx, p.caption, cw - 6 * s).forEach(t => { ty += fs * 1.15; ctx.fillText(t, cx + 4 * s, ty - fs * .2); });
     }
+  }  if (el.querySelector(".wish")) { // 11:11: a little shooting star on the corner
+    const W = g.w * s, sz = W * .26, cx = W - sz * .35, cy = -sz * .1;
+    ctx.save(); ctx.setLineDash([1 * s, 5 * s]); ctx.lineCap = "round"; ctx.strokeStyle = "rgba(227,179,65,.9)"; ctx.lineWidth = 2 * s;
+    ctx.beginPath(); ctx.moveTo(cx - sz * 1.6, cy + sz * .9); ctx.quadraticCurveTo(cx - sz * .9, cy + sz * .7, cx - sz * .3, cy + sz * .25); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) { const r = k % 2 ? sz * .22 : sz * .5, a2 = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(cx + r * Math.cos(a2), cy + r * Math.sin(a2)); }
+    ctx.closePath(); ctx.fillStyle = "#F2C94C"; ctx.fill(); ctx.strokeStyle = "#B9862A"; ctx.lineWidth = 1.2 * s; ctx.stroke();
+    ctx.fillStyle = "#F2C94C";
+    for (const [dx, dy, r] of [[-.9, 1.3, .07], [.1, 1.1, .05], [-1.4, .3, .05]]) { ctx.beginPath(); ctx.arc(cx + dx * sz, cy + dy * sz, r * sz, 0, 7); ctx.fill(); }
+    ctx.restore();
   }
 }
+
 
 function drawText(ctx, g, el, s, cutImgs, colors) {
   const it = g.it, span = el.querySelector(".ctext"); if (!span) return;
