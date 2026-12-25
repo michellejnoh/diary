@@ -1,4 +1,4 @@
-export const VERSION = "100"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "101"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -643,7 +643,7 @@ export async function mount(root, state) {
     if (!sweetsShown()) return [];
     const r0 = route(); if (r0.page !== "day") return [];
     const k = r0.date, r = sweetRec(k);
-    return r?.opened && !pocket().includes(k) ? [{ i: r.i, k }] : [];
+    return r?.opened ? [{ i: r.i, k }] : [];
   };
   async function updateShelf() {
     if (route().page !== "day" || state.decorating) { shelf?.hide(); return; }
@@ -1878,7 +1878,6 @@ export async function mount(root, state) {
       }
       return { out, full: layer > 4 };
     };
-    const hidden = new Set(pocket());
     let sc = 1, res = pack(1);
     while (res.full && sc > .3) { sc *= .9; res = pack(sc); }
     const items = recs.map((x, n) => ({ ...x, p: res.out[n] }));
@@ -1886,7 +1885,7 @@ export async function mount(root, state) {
     items.forEach(({ k, r, p }) => {
       const { el } = candyEl(SWEETS[r.i % SWEETS.length]);
       const seed = [...k].reduce((a, c) => a + c.charCodeAt(0), 0);
-      el.classList.add("injar"); if (hidden.has(k)) el.classList.add("offscreen"); el.dataset.jarcandy = k; el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
+      el.classList.add("injar"); el.dataset.jarcandy = k; el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
       el.setAttribute("aria-label", `Sweet from ${k}`);
       el.style.left = (p.cx - p.w / sc / 2) + "px"; el.style.top = (p.cy - p.h / sc / 2 + (seed % 5) - 2) + "px";
       el.style.transform = `scale(${sc.toFixed(3)}) rotate(${(seed * 37) % 70 - 35}deg)`;
@@ -1924,9 +1923,7 @@ export async function mount(root, state) {
     const d = fromKey(k), host = root.querySelector("#jar");
     const note = document.createElement("div");
     note.className = "jarnote";
-    const off = pocket().includes(k);
-    note.innerHTML = `<p class="fortune unfold"><span class="jn-date">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()} ${d.getFullYear()}</span><span>${esc(r.fortune || "")}</span>
-      <button class="jn-toggle" data-hidesweet="${k}">${off ? "Show on screen" : "Hide from screen"}</button></p>`;
+    note.innerHTML = `<p class="fortune unfold"><span class="jn-date">${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()} ${d.getFullYear()}</span><span>${esc(r.fortune || "")}</span></p>`;
     host.append(note);
     const hr = host.getBoundingClientRect(), cr = t.getBoundingClientRect();
     note.style.left = Math.max(-10, Math.min(hr.width - 200, cr.left - hr.left - 90)) + "px";
@@ -2071,7 +2068,7 @@ export async function mount(root, state) {
 
   // ---------- events (all removed on unmount) ----------
   on(document, "click", async e => {
-    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy],[data-hidesweet],[data-sweetsshow]");
+    const t = e.target.closest("[data-camera],[data-library],[data-open],[data-close],[data-step],[data-delete],[data-export],[data-import],[data-folder],[data-resume],[data-stopfolder],[data-importfolder],[data-font],[data-decorate],[data-deco],[data-tx],[data-sheet-close],[data-pick],[data-ph],[data-paper],[data-nav],[data-look],[data-dtab],[data-layer],[data-scrap],[data-pastephoto],[data-signin],[data-signout],[data-syncnow],[data-saveimg],[data-defpaper],[data-abcolor],[data-abmat],[data-sweet],[data-freecandy],[data-jarshape],[data-jarcandy],[data-sweetsshow]");
     if (!t) {
       if (viewerEl && e.target.classList?.contains("stage")) closeViewer();
       if (sheetEl && e.target === sheetEl) closeCommons();
@@ -2119,12 +2116,6 @@ export async function mount(root, state) {
     else if (t.hasAttribute("data-freecandy")) toggleFreeCandy(t);
     else if (t.dataset.jarshape) { try { localStorage.setItem("diary.jar", t.dataset.jarshape); } catch {} drawJar(); }
     else if (t.dataset.jarcandy) { askMotion(); showJarNote(t); }
-    else if (t.dataset.hidesweet) {
-      const k = t.dataset.hidesweet, p = pocket(), i = p.indexOf(k);
-      if (i >= 0) p.splice(i, 1); else p.push(k);
-      setPocket(p); t.textContent = i >= 0 ? "Hide from screen" : "Show on screen";
-      root.querySelector(`[data-jarcandy="${k}"]`)?.classList.toggle("offscreen", i < 0);
-    }
     else if (t.hasAttribute("data-sweetsshow")) {
       const on = !sweetsShown(); try { localStorage.setItem("diary.sweetsShown", on ? "1" : "0"); } catch {}
       t.setAttribute("aria-checked", String(on));
