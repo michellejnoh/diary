@@ -1,4 +1,4 @@
-export const VERSION = "99"; // bump on every change; shown at the bottom of Archive
+export const VERSION = "100"; // bump on every change; shown at the bottom of Archive
 // diary — app code. Loaded (and hot-swapped) by index.html.
 // mount(root, state) draws the app and returns an unmount function.
 
@@ -638,8 +638,13 @@ export async function mount(root, state) {
   const pocket = () => { try { return JSON.parse(localStorage.getItem("diary.pocket") || "[]"); } catch { return []; } };
   const setPocket = p => { try { localStorage.setItem("diary.pocket", JSON.stringify(p)); } catch {} };
   const sweetsShown = () => { try { return localStorage.getItem("diary.sweetsShown") !== "0"; } catch { return true; } };
-  const openedSweets = () => { if (!sweetsShown()) return []; const pk = new Set(pocket()); return Object.keys(localStorage).filter(k => k.startsWith("diary.sweet.")).sort()
-    .map(k => ({ k: k.slice(12), r: sweetRec(k.slice(12)) })).filter(x => x.r?.opened && !pk.has(x.k)).map(x => ({ i: x.r.i, k: x.k })).slice(-12); };
+  // only the sweet of the day you're looking at rolls along the bottom
+  const openedSweets = () => {
+    if (!sweetsShown()) return [];
+    const r0 = route(); if (r0.page !== "day") return [];
+    const k = r0.date, r = sweetRec(k);
+    return r?.opened && !pocket().includes(k) ? [{ i: r.i, k }] : [];
+  };
   async function updateShelf() {
     if (route().page !== "day" || state.decorating) { shelf?.hide(); return; }
     const list = openedSweets();
