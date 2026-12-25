@@ -164,7 +164,7 @@ export async function renderDay(opt) {
     g.l = g.x + g.w / 2 - bw / 2; g.r = g.x + g.w / 2 + bw / 2; g.t = g.y + g.h / 2 - bh / 2; g.b = g.y + g.h / 2 + bh / 2;
     if (it.kind === "photo") { // only what shows: an empty caption box takes no room in the picture
       const fr = el.querySelector(".frame"), cap = el.querySelector(".cap"), txt = el.querySelector(".caption")?.value?.trim();
-      if (fr && cap) g.b = g.y + Math.max(fr.offsetTop + fr.offsetHeight, cap.offsetTop + (txt ? cap.offsetHeight : 20));
+      if (fr && cap) g.b = g.y + Math.max(fr.offsetTop + fr.offsetHeight, cap.offsetTop + (txt ? cap.offsetHeight : cap.querySelector(".wish-word") ? 38 : 20));
     }
     return g;
   }).filter(Boolean);
