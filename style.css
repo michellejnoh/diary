@@ -1431,3 +1431,9 @@ html[data-vt="out"]::view-transition-new(root) { animation: vt-new-out .55s cubi
 .wish-cap .caption, .wish-cap .ccap { color: #8A5A12; }
 .wish-cap .caption::placeholder { color: rgba(185,134,42,.6); }
 .pagewrap.dark .wish-cap .caption, .pagewrap.dark .wish-cap .ccap { color: #E9C46A; }
+/* 11:11 time: red on every paper (the paper rules were winning over it) */
+.pagewrap .ci-photo .time.wish-time { color: #C0362C !important; }
+.pagewrap.dark .ci-photo .time.wish-time, .pagewrap.paper-album .ci-photo .time.wish-time { color: #FF7A66 !important; }
+.pagewrap.dark .ci-photo.fr-instant .time.wish-time, .pagewrap.paper-album .ci-photo.fr-instant .time.wish-time { color: #C0362C !important; }
+.pagewrap .wish-cap .caption, .pagewrap .wish-cap .ccap { color: #8A5A12 !important; }
+.pagewrap.dark .wish-cap .caption, .pagewrap.dark .wish-cap .ccap { color: #E9C46A !important; }

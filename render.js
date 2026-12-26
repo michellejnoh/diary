@@ -325,7 +325,7 @@ function drawPhoto(ctx, g, el, img, p, s, opt) {
       ctx.font = `${12 * t}px "Special Elite", monospace`; ctx.fillStyle = album ? "#A9A79E" : opt.paper === "kraft" && kind !== "instant" ? "#5E4B30" : PENCIL;
       const wish = timeEl.querySelector(".wish-word"); // 11:11: "make a wish" goes on its own line
       const main = wish ? timeEl.textContent.replace(wish.textContent, "").trim() : timeEl.textContent;
-      ty += 12 * t; ctx.save(); if (wish) ctx.fillStyle = "#A8342A"; ctx.fillText(main, cx + 4 * s, ty); ctx.restore(); // 11:11 in red
+      ty += 12 * t; ctx.save(); if (wish) ctx.fillStyle = album ? "#FF7A66" : "#C0362C"; ctx.fillText(main, cx + 4 * s, ty); ctx.restore(); // 11:11 in red
       if (wish) { ctx.save(); ctx.fillStyle = "#B9862A"; ty += 14 * t; ctx.fillText(wish.textContent.trim(), cx + 4 * s, ty); ctx.restore(); }
       ty += 4 * t;
     }
